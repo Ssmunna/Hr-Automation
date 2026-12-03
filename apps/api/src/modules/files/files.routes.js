@@ -20,16 +20,14 @@ export function filesRouter(service) {
       buffer: req.file?.buffer,
       originalName: req.file?.originalname ?? 'file',
     });
-    res
-      .status(201)
-      .json({
-        data: {
-          id: file.id,
-          name: file.originalName,
-          mimeType: file.mimeType,
-          sizeBytes: file.sizeBytes,
-        },
-      });
+    res.status(201).json({
+      data: {
+        id: file.id,
+        name: file.originalName,
+        mimeType: file.mimeType,
+        sizeBytes: file.sizeBytes,
+      },
+    });
   });
 
   router.get('/files/:id/link', requireAuth, validate({ params: idParam }), async (req, res) => {
