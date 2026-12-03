@@ -3,6 +3,17 @@ on: [pull_request, push]
 jobs:
   ci:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/saf_ci
+      SHADOW_URL: postgresql://postgres:test@127.0.0.1:5432/saf_shadow
+      SEED_ADMIN_EMAIL: admin@example.test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -12,5 +23,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm --filter @saf/schemas build
       - run: pnpm --filter @saf/web typecheck
+      - run: psql postgresql://postgres:test@127.0.0.1:5432/postgres -c 'CREATE DATABASE saf_ci' -c 'CREATE DATABASE saf_shadow'
+      - run: pnpm --filter @saf/api exec prisma validate
+      - run: pnpm --filter @saf/api exec prisma migrate deploy
+      - run: pnpm --filter @saf/api exec prisma migrate diff --from-migrations prisma/schema/migrations --to-schema-datamodel prisma/schema --shadow-database-url $SHADOW_URL --exit-code
+      - run: pnpm --filter @saf/api db:seed
       - run: pnpm test
       - run: pnpm --filter @saf/web build

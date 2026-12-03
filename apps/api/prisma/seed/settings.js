@@ -1,0 +1,21 @@
+// Default settings (06-database-core.md §9). Each key gets its own Zod schema in code later (settings.registry.js).
+export const SETTINGS = {
+  'company.name': 'Second Source',
+  'calendar.timezone': 'Asia/Dhaka',
+  'calendar.weekend_days': [5, 6],
+  'notifications.quiet_hours': { from: '21:00', to: '09:00' },
+  'reminders.digest_time': '10:00',
+  'reminders.escalate_after': 3,
+  'hiring.rejection_delay': { minMinutes: 1200, maxMinutes: 2880 },
+  'hiring.interview_booking_reminder_minutes': 2880,
+  'offer.send_delay_minutes': 600,
+  'offer.response_deadline_days': 3,
+  'payroll.attendance_day': 2,
+  'payroll.attendance_time': '10:00',
+  'bank.send_day': 10,
+  'bank.send_time': '10:00',
+  'bank.preview_days_before': 2,
+  'payslip.send_delay_minutes': 300,
+  'retention.candidate_months': 12,
+  'separation.portal_days': 90,
+};

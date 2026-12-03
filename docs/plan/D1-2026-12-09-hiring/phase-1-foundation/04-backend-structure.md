@@ -21,7 +21,7 @@ saf/
 apps/api/
   prisma/
     schema/                  base.prisma, core.prisma (D1), hiring.prisma (D1), onboarding.prisma (D2), payroll.prisma (D2), disbursement.prisma (D2)
-    migrations/              generated + hand-written SQL (partial/GIN indexes, triggers)
+    schema/migrations/       (Prisma puts them inside the schema folder) generated + hand-written SQL (partial/GIN indexes, triggers)
     seed/                    roles.js, permissions.js, events.js, templates/*.hbs, forms/*.json, settings.js, holidays.js, demo/ (sample data)
   src/
     app.js                   builds the Express app (no listen) — used by tests

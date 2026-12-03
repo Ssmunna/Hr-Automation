@@ -1,0 +1,25 @@
+// =============================================================================
+// SAF · prisma/schema/base.prisma
+// Multi-file schema: every *.prisma file in prisma/schema/ is one schema.
+// Conventions (all files):
+//   - Tables snake_case plural via @@map; columns snake_case via @map, so raw SQL
+//     and reporting need no quoting.
+//   - Business records: UUID v7 (time-ordered, index-friendly, safe in links).
+//     Small config/lookup tables: Int identity.
+//   - Instants: timestamptz(3). Calendar dates: date. Money: Decimal(14,2).
+//   - Soft delete (deleted_at) only on admin-managed config. History tables
+//     instead of overwriting for business records.
+//   - What Prisma cannot declare (partial/GIN/BRIN indexes, CHECK, triggers)
+//     lives in prisma/schema/migrations/<ts>_<release>_extras/migration.sql.
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [citext, pg_trgm, btree_gist]
+}

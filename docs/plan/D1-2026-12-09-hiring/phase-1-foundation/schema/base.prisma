@@ -10,7 +10,7 @@
 //   - Soft delete (deleted_at) only on admin-managed config. History tables
 //     instead of overwriting for business records.
 //   - What Prisma cannot declare (partial/GIN/BRIN indexes, CHECK, triggers)
-//     lives in prisma/migrations/<ts>_<release>_extras/migration.sql.
+//     lives in prisma/schema/migrations/<ts>_<release>_extras/migration.sql.
 // =============================================================================
 
 generator client {

@@ -81,7 +81,7 @@ jobs:
       - pnpm --filter schemas build    # .d.ts generation must succeed
       - pnpm --filter api prisma validate
       - pnpm --filter api prisma migrate deploy        # on the CI database
-      - pnpm --filter api prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema --shadow-database-url $SHADOW_URL --exit-code
+      - pnpm --filter api prisma migrate diff --from-migrations prisma/schema/migrations --to-schema-datamodel prisma/schema --shadow-database-url $SHADOW_URL --exit-code
       - pnpm test                      # unit + integration + job tests
       - pnpm --filter web build
       - pnpm audit --prod --audit-level=high
