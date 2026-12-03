@@ -1,0 +1,132 @@
+// =============================================================================
+// SAF · prisma/schema/disbursement.prisma  (D2 · Phase 4, card B-01)
+// Bank template (Janata Bank column layout), bank sheets per approved run with
+// included/excluded rows, pay slips. Partial uniques and CHECKs:
+// disbursement-extras.sql. Bank account numbers never appear in these tables:
+// they are decrypted only inside the worker that writes the .xlsx file.
+// =============================================================================
+
+enum BankPasswordMode {
+  FIXED // one password set by the admin and given to the bank once (Q30, default)
+  MONTHLY // SAF generates a new one per sheet; HR shares it with the bank by phone
+}
+
+/// UI labels: design §6.
+enum BankSheetStatus {
+  GENERATED
+  PREVIEW_SENT
+  ON_HOLD
+  SCHEDULED
+  SENT
+  FAILED
+  SEND_NOW_REQUIRED // approved after the send date (Q8)
+}
+
+enum ExcludeReason {
+  NO_ACCOUNT
+  NOT_JANATA
+  ZERO_NET
+}
+
+enum PayslipStatus {
+  GENERATED
+  SCHEDULED
+  SENT
+  FAILED
+}
+
+model BankTemplate {
+  id           Int              @id @default(autoincrement())
+  name         String           @db.VarChar(80) // "Janata Bank salary sheet"
+  bankName     String           @default("Janata Bank") @map("bank_name") @db.VarChar(80)
+  isActive     Boolean          @default(true) @map("is_active")
+  sheetName    String           @default("Salary") @map("sheet_name") @db.VarChar(31) // Excel limit
+  columns      Json // [{ header: "Beneficiary Name", field: "employee.fullName" }, { header: "Account No", field: "bank.accountNumber" }, …]
+  headerRow    Int              @default(1) @map("header_row")
+  totalRow     Boolean          @default(true) @map("total_row")
+  passwordMode BankPasswordMode @default(FIXED) @map("password_mode")
+  passwordEnc  Bytes?           @map("password_enc") // FIXED mode
+  bankEmail    String           @map("bank_email") @db.Citext
+  ccEmails     String[]         @default([]) @map("cc_emails")
+  fromMailbox  String           @map("from_mailbox") @db.Citext // official mailbox (Q34)
+  version      Int              @default(1)
+  updatedById  String?          @map("updated_by_id") @db.Uuid
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("bank_templates")
+}
+
+/// One live bank sheet per approved run (B-01 "done when").
+model BankSheet {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  runId            String          @unique @map("run_id") @db.Uuid
+  status           BankSheetStatus @default(GENERATED)
+  templateSnapshot Json            @map("template_snapshot") // columns + sheet settings used (no password)
+  fileId           String?         @map("file_id") @db.Uuid // password-protected .xlsx (CONFIDENTIAL)
+  passwordEnc      Bytes?          @map("password_enc") // MONTHLY mode only
+  includedCount    Int             @default(0) @map("included_count")
+  excludedCount    Int             @default(0) @map("excluded_count")
+  totalAmount      Decimal         @default(0) @map("total_amount") @db.Decimal(16, 2) // Σ included rows
+  sendAt           DateTime        @map("send_at") @db.Timestamptz(3) // 10th 10:00 or previous working day
+  previewAt        DateTime        @map("preview_at") @db.Timestamptz(3) // send day − 2 at 09:00
+  previewActionId  String?         @map("preview_action_id") @db.Uuid
+  sendActionId     String?         @map("send_action_id") @db.Uuid
+  previewSentAt    DateTime?       @map("preview_sent_at") @db.Timestamptz(3)
+  sentAt           DateTime?       @map("sent_at") @db.Timestamptz(3)
+  sentById         String?         @map("sent_by_id") @db.Uuid // "Send now" by CEO; null = scheduled
+  notificationId   String?         @map("notification_id") @db.Uuid // the bank email
+  holdReason       String?         @map("hold_reason") @db.VarChar(1000)
+  heldById         String?         @map("held_by_id") @db.Uuid
+  failedReason     String?         @map("failed_reason") @db.VarChar(1000)
+  generatedAt      DateTime        @default(now()) @map("generated_at") @db.Timestamptz(3)
+  version          Int             @default(1)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  run  PayrollRun     @relation(fields: [runId], references: [id])
+  rows BankSheetRow[]
+
+  @@index([status, sendAt])
+  @@map("bank_sheets")
+}
+
+model BankSheetRow {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  sheetId          String         @map("sheet_id") @db.Uuid
+  payrollItemId    String         @map("payroll_item_id") @db.Uuid
+  employeeId       String         @map("employee_id") @db.Uuid
+  rowNo            Int            @map("row_no")
+  beneficiaryName  String         @map("beneficiary_name") @db.VarChar(160)
+  accountLast4     String?        @map("account_last4") @db.VarChar(4)
+  branch           String?        @db.VarChar(120)
+  amount           Decimal        @db.Decimal(14, 2) // = item net (whole taka)
+  included         Boolean
+  excludeReason    ExcludeReason? @map("exclude_reason")
+  paidManuallyAt   DateTime?      @map("paid_manually_at") @db.Timestamptz(3)
+  paidManuallyById String?        @map("paid_manually_by_id") @db.Uuid
+  paidManuallyNote String?        @map("paid_manually_note") @db.VarChar(500)
+
+  sheet BankSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  @@unique([sheetId, payrollItemId])
+  @@index([employeeId])
+  @@map("bank_sheet_rows")
+}
+
+model Payslip {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  payrollItemId     String        @unique @map("payroll_item_id") @db.Uuid
+  runId             String        @map("run_id") @db.Uuid
+  employeeId        String        @map("employee_id") @db.Uuid
+  fileId            String?       @map("file_id") @db.Uuid // PDF (CONFIDENTIAL)
+  passwordProtected Boolean       @default(true) @map("password_protected")
+  status            PayslipStatus @default(GENERATED)
+  scheduledFor      DateTime?     @map("scheduled_for") @db.Timestamptz(3) // bank email + 5 h
+  sentAt            DateTime?     @map("sent_at") @db.Timestamptz(3)
+  notificationId    String?       @map("notification_id") @db.Uuid
+  lastError         String?       @map("last_error") @db.VarChar(1000)
+  generatedAt       DateTime      @default(now()) @map("generated_at") @db.Timestamptz(3)
+
+  @@index([runId, status])
+  @@index([employeeId, generatedAt(sort: Desc)])
+  @@map("payslips")
+}

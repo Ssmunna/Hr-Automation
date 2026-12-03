@@ -1,0 +1,402 @@
+// =============================================================================
+// SAF · prisma/schema/payroll.prisma  (D2 · Phase 2, card P-01)
+// One schema file for all payroll tables so parallel cards don't collide:
+// inputs (imports, attendance, KPI, revenue share, tax/PF settings), salary
+// rules (versioned), runs → items → lines + flags + history.
+// Lock triggers, partial uniques and CHECKs: payroll-extras.sql.
+// Months are stored as a DATE on the 1st (2026-12-01 = December 2026).
+// =============================================================================
+
+enum ImportKind {
+  STAFF // existing staff Excel (P-02)
+  ATTENDANCE // EZ HR export (P-03)
+  KPI // KPI upload (P-04)
+}
+
+enum ImportStatus {
+  UPLOADED // file stored, waiting for column mapping
+  VALIDATED // parsed; rows + errors stored, nothing committed
+  COMMITTED // applied
+  FAILED
+  REPLACED // a later commit for the same month replaced it (attendance, KPI)
+}
+
+enum AttendanceFormat {
+  MONTHLY_SUMMARY // one row per employee: present, late, leave … (default)
+  DAILY_LOG // one row per employee per day: status, in/out time
+}
+
+enum DayStatus {
+  PRESENT
+  ABSENT
+  PAID_LEAVE
+  UNPAID_LEAVE
+  WEEKEND
+  HOLIDAY
+}
+
+enum InputSource {
+  IMPORT // file upload
+  API // tracker / EZ HR API
+  MANUAL // typed in SAF with a reason
+}
+
+enum RuleType {
+  PER_DAY_RATE
+  ABSENCE_DEDUCTION
+  LATE
+  ATTENDANCE_ALLOWANCE
+  OVERTIME
+  DPS
+  VARIABLE_KPI
+  ROUNDING
+  PRORATION
+  FESTIVAL_BONUS
+  PF
+  TAX
+  FINAL_SETTLEMENT
+}
+
+enum RunType {
+  MONTHLY
+  FESTIVAL_BONUS
+  ARREARS
+  FINAL_SETTLEMENT
+}
+
+/// UI labels: design §6.
+enum RunStatus {
+  DRAFT // created, inputs being collected
+  COMPUTING
+  HR_REVIEW // "In HR review"
+  CEO_REVIEW // "Waiting for CEO"
+  APPROVED // "Approved (locked)"
+  DISBURSING // bank sheet scheduled / being sent
+  COMPLETED // bank sheet sent and pay slips sent
+  CANCELLED
+}
+
+enum LineKind {
+  EARNING
+  DEDUCTION
+  INFO // shown, not part of net (employer PF)
+}
+
+/// Pay line sources (design: tag on every line).
+enum LineSource {
+  STRUCTURE
+  ATTENDANCE
+  KPI
+  OVERTIME
+  REVENUE_SHARE
+  TAX_PF
+  BONUS
+  ARREARS
+  SETTLEMENT
+  MANUAL_HR
+  MANUAL_CEO
+}
+
+enum FlagSeverity {
+  BLOCKING // stops Submit to CEO and Approve until resolved
+  INFO
+}
+
+// --------------------------------- IMPORTS -----------------------------------
+
+model DataImport {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  kind         ImportKind
+  month        DateTime?         @db.Date // attendance and KPI imports
+  fileId       String            @map("file_id") @db.Uuid
+  format       AttendanceFormat? // attendance only
+  mapping      Json? // { "Employee ID": "employeeCode", "Present": "presentDays", … }
+  rowCount     Int               @default(0) @map("row_count")
+  errorCount   Int               @default(0) @map("error_count")
+  errors       Json              @default("[]") // [{ row, column, message }]
+  status       ImportStatus      @default(UPLOADED)
+  importedById String            @map("imported_by_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  committedAt  DateTime?         @map("committed_at") @db.Timestamptz(3)
+
+  attendanceDays      AttendanceDay[]
+  attendanceSummaries AttendanceSummary[]
+  file                File                @relation("ImportFile", fields: [fileId], references: [id])
+
+  @@index([kind, month, createdAt(sort: Desc)])
+  @@map("data_imports")
+}
+
+/// Saved column mapping per import kind (+ format) so next month needs no
+/// mapping ("Column mapping is saved for next month").
+model ImportMapping {
+  id          Int               @id @default(autoincrement())
+  kind        ImportKind
+  format      AttendanceFormat?
+  headerHash  String            @map("header_hash") @db.Char(64) // sha256 of the normalised header row
+  mapping     Json
+  updatedById String            @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([kind, headerHash])
+  @@map("import_mappings")
+}
+
+// -------------------------------- ATTENDANCE ---------------------------------
+
+/// Only filled for DAILY_LOG imports; the summary is derived from it.
+model AttendanceDay {
+  employeeId      String    @map("employee_id") @db.Uuid
+  date            DateTime  @db.Date
+  status          DayStatus
+  inTime          DateTime? @map("in_time") @db.Timestamptz(3)
+  outTime         DateTime? @map("out_time") @db.Timestamptz(3)
+  lateMinutes     Int       @default(0) @map("late_minutes")
+  overtimeMinutes Int       @default(0) @map("overtime_minutes")
+  importId        String    @map("import_id") @db.Uuid
+
+  import   DataImport @relation(fields: [importId], references: [id])
+  employee Employee   @relation(fields: [employeeId], references: [id])
+
+  @@id([employeeId, date])
+  @@map("attendance_days")
+}
+
+/// What payroll reads: one row per employee per month (P-01 "done when").
+model AttendanceSummary {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  employeeId      String      @map("employee_id") @db.Uuid
+  month           DateTime    @db.Date
+  presentDays     Decimal     @default(0) @map("present_days") @db.Decimal(5, 1) // half days allowed
+  lateDays        Int         @default(0) @map("late_days")
+  paidLeaveDays   Decimal     @default(0) @map("paid_leave_days") @db.Decimal(5, 1)
+  unpaidLeaveDays Decimal     @default(0) @map("unpaid_leave_days") @db.Decimal(5, 1)
+  absentDays      Decimal     @default(0) @map("absent_days") @db.Decimal(5, 1)
+  overtimeHours   Decimal     @default(0) @map("overtime_hours") @db.Decimal(6, 2)
+  source          InputSource
+  importId        String?     @map("import_id") @db.Uuid
+  isCorrected     Boolean     @default(false) @map("is_corrected") // a manual correction exists (reason in audit)
+  version         Int         @default(1)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  import   DataImport? @relation(fields: [importId], references: [id])
+  employee Employee    @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month])
+  @@index([month])
+  @@map("attendance_summaries")
+}
+
+// ----------------------------- KPI, REVENUE SHARE ----------------------------
+
+model KpiEntry {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  employeeId  String      @map("employee_id") @db.Uuid
+  month       DateTime    @db.Date
+  kpiPercent  Decimal     @map("kpi_percent") @db.Decimal(6, 2) // ≥ 0; capped at 100 by the rule, stored as received
+  source      InputSource // API = tracker
+  reason      String?     @db.VarChar(500) // required for MANUAL
+  syncRunId   String?     @map("sync_run_id") @db.Uuid // integration_sync_runs (tracker pull)
+  enteredById String?     @map("entered_by_id") @db.Uuid
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employee    Employee    @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month])
+  @@index([month])
+  @@map("kpi_entries")
+}
+
+/// Entered by users with payroll.revenue_share.set (Q6).
+model RevenueShareEntry {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  employeeId  String   @map("employee_id") @db.Uuid
+  month       DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2)
+  note        String?  @db.VarChar(500)
+  enteredById String   @map("entered_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employee    Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month])
+  @@index([month])
+  @@map("revenue_share_entries")
+}
+
+/// Per-employee tax and PF settings (D2 P5, X-05), effective-dated.
+model EmployeeTaxSetting {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  effectiveFrom DateTime @map("effective_from") @db.Date // 1st of a month
+  tdsMonthly    Decimal  @default(0) @map("tds_monthly") @db.Decimal(14, 2)
+  pfEnrolled    Boolean  @default(false) @map("pf_enrolled")
+  note          String?  @db.VarChar(500)
+  createdById   String   @map("created_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  employee      Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, effectiveFrom])
+  @@map("employee_tax_settings")
+}
+
+// ------------------------------- SALARY RULES --------------------------------
+
+/// One row per version of a rule type. A version applies to months starting
+/// on or after effective_from (always a 1st). Config is validated by the
+/// rule type's Zod schema (D2 P3). Runs snapshot the versions they used.
+model SalaryRuleVersion {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  ruleType      RuleType      @map("rule_type")
+  version       Int
+  status        VersionStatus @default(DRAFT) // PUBLISHED = in force from effective_from; ARCHIVED = replaced
+  effectiveFrom DateTime      @map("effective_from") @db.Date
+  config        Json
+  isPlaceholder Boolean       @default(false) @map("is_placeholder") // banner "Placeholder rules. Confirm with HR before 2 Jan."
+  summary       String        @db.VarChar(300) // "Every 3 lates = 1 day · 10 minutes grace"
+  changeNote    String?       @map("change_note") @db.VarChar(500)
+  createdById   String        @map("created_by_id") @db.Uuid
+  publishedById String?       @map("published_by_id") @db.Uuid
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([ruleType, version])
+  @@index([ruleType, status, effectiveFrom])
+  @@map("salary_rule_versions")
+}
+
+// ---------------------------------- RUNS -------------------------------------
+
+model PayrollRun {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  type             RunType
+  month            DateTime  @db.Date // pay period month (bonus: month paid)
+  title            String    @db.VarChar(120) // "December 2026", "Eid-ul-Fitr bonus 2027"
+  params           Json      @default("{}") // off-cycle parameters (bonus %, employee ids, arrears period …)
+  status           RunStatus @default(DRAFT)
+  rulesSnapshot    Json?     @map("rules_snapshot") // { LATE: { versionId, version, config }, … }
+  computedAt       DateTime? @map("computed_at") @db.Timestamptz(3)
+  computeError     String?   @map("compute_error")
+  employeeCount    Int       @default(0) @map("employee_count")
+  grossTotal       Decimal   @default(0) @map("gross_total") @db.Decimal(16, 2)
+  deductionTotal   Decimal   @default(0) @map("deduction_total") @db.Decimal(16, 2)
+  netTotal         Decimal   @default(0) @map("net_total") @db.Decimal(16, 2)
+  blockingFlags    Int       @default(0) @map("blocking_flags")
+  infoFlags        Int       @default(0) @map("info_flags")
+  submittedById    String?   @map("submitted_by_id") @db.Uuid
+  submittedAt      DateTime? @map("submitted_at") @db.Timestamptz(3)
+  approvedById     String?   @map("approved_by_id") @db.Uuid
+  onBehalfOfUserId String?   @map("on_behalf_of_user_id") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(3)
+  cancelReason     String?   @map("cancel_reason") @db.VarChar(1000)
+  createdById      String?   @map("created_by_id") @db.Uuid // null = monthly job
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items     PayrollItem[]
+  history   PayrollRunHistory[]
+  bankSheet BankSheet? // D2 P4
+
+  @@index([month, type])
+  @@index([status])
+  @@map("payroll_runs")
+}
+
+model PayrollRunHistory {
+  id               BigInt     @id @default(autoincrement())
+  runId            String     @map("run_id") @db.Uuid
+  fromStatus       RunStatus? @map("from_status")
+  toStatus         RunStatus  @map("to_status")
+  actorType        ActorType  @map("actor_type")
+  actorUserId      String?    @map("actor_user_id") @db.Uuid
+  onBehalfOfUserId String?    @map("on_behalf_of_user_id") @db.Uuid
+  reason           String?    @db.VarChar(1000)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  run PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+  @@map("payroll_run_history")
+}
+
+/// One employee in one run. Attendance/KPI values are snapshots taken at
+/// compute time, so later corrections never change an approved run.
+model PayrollItem {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  runId           String   @map("run_id") @db.Uuid
+  employeeId      String   @map("employee_id") @db.Uuid
+  employeeCode    String   @map("employee_code") @db.VarChar(10)
+  employeeName    String   @map("employee_name") @db.VarChar(160)
+  departmentId    Int      @map("department_id")
+  designation     String   @db.VarChar(120)
+  daysInMonth     Int      @map("days_in_month")
+  employedDays    Int      @map("employed_days") // calendar days employed in the month (proration)
+  presentDays     Decimal  @default(0) @map("present_days") @db.Decimal(5, 1)
+  lateDays        Int      @default(0) @map("late_days")
+  paidLeaveDays   Decimal  @default(0) @map("paid_leave_days") @db.Decimal(5, 1)
+  unpaidLeaveDays Decimal  @default(0) @map("unpaid_leave_days") @db.Decimal(5, 1)
+  absentDays      Decimal  @default(0) @map("absent_days") @db.Decimal(5, 1)
+  overtimeHours   Decimal  @default(0) @map("overtime_hours") @db.Decimal(6, 2)
+  kpiPercent      Decimal? @map("kpi_percent") @db.Decimal(6, 2)
+  gross           Decimal  @default(0) @db.Decimal(14, 2)
+  deductions      Decimal  @default(0) @db.Decimal(14, 2)
+  net             Decimal  @default(0) @db.Decimal(14, 2) // = Σ active EARNING − Σ active DEDUCTION (checked)
+  payManually     Boolean  @default(false) @map("pay_manually") // excluded from the bank sheet (Q29)
+  computedAt      DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  run      PayrollRun    @relation(fields: [runId], references: [id])
+  lines    PayrollLine[]
+  flags    PayrollFlag[]
+  employee Employee      @relation(fields: [employeeId], references: [id])
+
+  @@unique([runId, employeeId])
+  @@index([employeeId])
+  @@map("payroll_items")
+}
+
+/// Every amount on a pay slip. System lines are regenerated on recompute;
+/// manual lines and removals are kept. Removed lines stay, crossed out.
+model PayrollLine {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  itemId         String     @map("item_id") @db.Uuid
+  code           String     @db.VarChar(40) // FIXED, HOUSE_RENT, VARIABLE, LATE_DEDUCTION, ABSENCE_DEDUCTION, OVERTIME, REVENUE_SHARE, DPS, TDS, PF_EMPLOYEE, PF_EMPLOYER, OTHERS_ADDITION, OTHERS_DEDUCTION, BONUS, ARREARS, … or a component code
+  label          String     @db.VarChar(160) // "Variable salary (KPI 82%)", "Overtime, 6 hours"
+  kind           LineKind
+  source         LineSource
+  amount         Decimal    @db.Decimal(14, 2) // whole taka (rounding rule), ≥ 0
+  componentId    Int?       @map("component_id")
+  calc           Json? // explanation: inputs, formula, rule version → shown in the line tooltip
+  periodFrom     DateTime?  @map("period_from") @db.Date // arrears / settlement period
+  periodTo       DateTime?  @map("period_to") @db.Date
+  reason         String?    @db.VarChar(1000) // required for MANUAL_* lines
+  sortOrder      Int        @default(100) @map("sort_order")
+  replacesLineId String?    @unique @map("replaces_line_id") @db.Uuid // edit = new line replacing the old (old is removed)
+  removedAt      DateTime?  @map("removed_at") @db.Timestamptz(3)
+  removedById    String?    @map("removed_by_id") @db.Uuid
+  removedReason  String?    @map("removed_reason") @db.VarChar(1000)
+  createdById    String?    @map("created_by_id") @db.Uuid // null = engine
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item       PayrollItem  @relation(fields: [itemId], references: [id])
+  replaces   PayrollLine? @relation("LineEdit", fields: [replacesLineId], references: [id])
+  replacedBy PayrollLine? @relation("LineEdit")
+
+  @@index([itemId, sortOrder])
+  @@map("payroll_lines")
+}
+
+model PayrollFlag {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  itemId       String       @map("item_id") @db.Uuid
+  code         String       @db.VarChar(40) // MISSING_KPI, NO_BANK_ACCOUNT, NOT_JANATA, MISSING_ATTENDANCE, NO_STRUCTURE, JOINED_MID_MONTH, LEFT_MID_MONTH, NEGATIVE_NET, OVERTIME_CAPPED
+  severity     FlagSeverity
+  message      String       @db.VarChar(300) // "Blocks submit. Enter KPI by hand or pull again."
+  resolvedAt   DateTime?    @map("resolved_at") @db.Timestamptz(3)
+  resolvedById String?      @map("resolved_by_id") @db.Uuid
+  resolution   String?      @db.VarChar(500)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item PayrollItem @relation(fields: [itemId], references: [id])
+
+  @@unique([itemId, code])
+  @@map("payroll_flags")
+}

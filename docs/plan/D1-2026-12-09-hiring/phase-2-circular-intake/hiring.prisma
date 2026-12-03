@@ -1,0 +1,376 @@
+// =============================================================================
+// SAF · prisma/schema/hiring.prisma  (D1 · Phase 2, card H-01)
+// Circulars, per-circular assignments, candidates, applications and their
+// status history, CV sorting batches (shortlists), email leads, consents,
+// saved list views. Interviews are in interviews.prisma (P3), CEO decisions in
+// selection.prisma (P4). Partial/GIN indexes and CHECKs: hiring-extras.sql.
+// =============================================================================
+
+enum CircularStatus {
+  DRAFT // supervisor is writing it
+  PENDING_APPROVAL // submitted, waiting for HR ("Pending HR approval")
+  RETURNED // HR sent it back with a comment
+  PUBLISHED // live on /jobs, accepting applications
+  CLOSED // deadline passed or closed by hand; sorting/interviews go on
+}
+
+enum WorkMode {
+  ON_SITE
+  REMOTE
+  HYBRID
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACTUAL
+  INTERNSHIP
+}
+
+enum AssignmentRole {
+  CV_SORTER
+  INTERVIEWER
+  TECH_REVIEWER
+}
+
+enum ApplicationSource {
+  WEB_FORM
+  EMAIL // came in as a lead on jobs@, completed through the apply link
+}
+
+/// UI labels: design/00-design-implementation.md §6.
+enum ApplicationStatus {
+  APPLIED
+  ON_HOLD
+  SHORTLIST_PENDING // "Shortlisted (pending approval)"
+  INTERVIEW_INVITED // booking link sent
+  INTERVIEW_BOOKED
+  INTERVIEWED // first interview done, feedback being collected
+  CEO_CHOICE_PENDING // some reviewers liked → CEO decides whether to interview
+  FINAL_INVITED // "Invited to final interview"
+  FINAL_BOOKED
+  CEO_DECISION_PENDING // final interview done, waiting for Select / Reject
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum RejectionStage {
+  NOT_SHORTLISTED
+  AFTER_INTERVIEW
+  CEO_DECLINED_INTERVIEW
+  AFTER_CEO
+}
+
+enum SortDecision {
+  SHORTLIST
+  NOT_SHORTLIST
+  HOLD
+}
+
+enum ShortlistStatus {
+  DRAFT // sorters are marking
+  SUBMITTED // waiting for HR or CEO
+  RETURNED // sent back with a comment, editable again
+  APPROVED // invitations and rejections created
+}
+
+enum LeadStatus {
+  NEW
+  AUTO_REPLIED
+  CONVERTED
+  IGNORED
+}
+
+// --------------------------------- CIRCULARS ---------------------------------
+
+model Circular {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  code                 String         @unique @db.VarChar(20) // CIR-2026-014, shown to staff and in leads' subject matching
+  slug                 String         @unique @db.VarChar(140) // backend-engineer-nodejs-cir-2026-014
+  title                String         @db.VarChar(160)
+  departmentId         Int            @map("department_id")
+  designationKey       String?        @map("designation_key") @db.VarChar(80) // later picks the letter template (D2)
+  isTechRole           Boolean        @default(false) @map("is_tech_role")
+  workMode             WorkMode       @default(ON_SITE) @map("work_mode")
+  employmentType       EmploymentType @default(FULL_TIME) @map("employment_type")
+  vacancies            Int            @default(1)
+  salaryMin            Decimal?       @map("salary_min") @db.Decimal(14, 2)
+  salaryMax            Decimal?       @map("salary_max") @db.Decimal(14, 2)
+  showSalary           Boolean        @default(false) @map("show_salary")
+  deadline             DateTime       @db.Date // applications accepted until 23:59 Dhaka on this date
+  officeLocationId     Int?           @map("office_location_id") // default interview place
+  applicationFormId    Int?           @map("application_form_id") // null → department variant → application.default
+  circularSubmissionId String?        @unique @map("circular_submission_id") @db.Uuid // answers of the circular form (qualifications, responsibilities …)
+  status               CircularStatus @default(DRAFT)
+  createdById          String         @map("created_by_id") @db.Uuid
+  submittedAt          DateTime?      @map("submitted_at") @db.Timestamptz(3)
+  approvedById         String?        @map("approved_by_id") @db.Uuid
+  publishedAt          DateTime?      @map("published_at") @db.Timestamptz(3)
+  returnedAt           DateTime?      @map("returned_at") @db.Timestamptz(3)
+  returnComment        String?        @map("return_comment") @db.VarChar(1000)
+  closedAt             DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closedById           String?        @map("closed_by_id") @db.Uuid // null = closed by the deadline job
+  version              Int            @default(1) // optimistic lock for edits
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  department         Department           @relation(fields: [departmentId], references: [id])
+  officeLocation     OfficeLocation?      @relation(fields: [officeLocationId], references: [id])
+  applicationForm    FormDefinition?      @relation(fields: [applicationFormId], references: [id])
+  circularSubmission FormSubmission?      @relation("CircularAnswers", fields: [circularSubmissionId], references: [id])
+  createdBy          User                 @relation("CircularCreatedBy", fields: [createdById], references: [id])
+  approvedBy         User?                @relation("CircularApprovedBy", fields: [approvedById], references: [id])
+  closedBy           User?                @relation("CircularClosedBy", fields: [closedById], references: [id])
+  assignments        CircularAssignment[]
+  applications       Application[]
+  shortlists         Shortlist[]
+  leads              Lead[]
+  slots              InterviewSlot[]
+
+  @@index([status, deadline])
+  @@index([departmentId, status])
+  @@map("circulars")
+}
+
+/// Who may sort, interview or tech-review for one circular (Q13). Only users
+/// holding the matching role are eligible. Removal keeps the row (removed_at),
+/// so past feedback still shows who was assigned.
+model CircularAssignment {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  circularId   String         @map("circular_id") @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  role         AssignmentRole
+  assignedById String         @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  removedAt    DateTime?      @map("removed_at") @db.Timestamptz(3)
+  removedById  String?        @map("removed_by_id") @db.Uuid
+
+  circular   Circular @relation(fields: [circularId], references: [id])
+  user       User     @relation("AssignmentUser", fields: [userId], references: [id])
+  assignedBy User     @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+
+  @@index([userId, role])
+  @@index([circularId, role])
+  @@map("circular_assignments")
+}
+
+// ------------------------- CANDIDATES & APPLICATIONS -------------------------
+
+/// One row per person (by email). A repeat applicant reuses the row; contact
+/// fields take the latest values. NID is encrypted with a blind index for
+/// duplicate checks. Anonymisation (Q47) overwrites PII and sets anonymized_at.
+model Candidate {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  fullName          String    @map("full_name") @db.VarChar(160)
+  email             String    @unique @db.Citext
+  phone             String?   @db.VarChar(20) // E.164 +8801…
+  fatherName        String?   @map("father_name") @db.VarChar(160)
+  address           String?   @db.VarChar(500)
+  nidEnc            Bytes?    @map("nid_enc") // AES-256-GCM, key ring (10-security)
+  nidHash           String?   @map("nid_hash") @db.Char(64) // HMAC-SHA256 blind index
+  nidLast4          String?   @map("nid_last4") @db.VarChar(4) // for "•••• 4821"
+  whatsappConsent   Boolean   @default(false) @map("whatsapp_consent")
+  whatsappConsentAt DateTime? @map("whatsapp_consent_at") @db.Timestamptz(3)
+  anonymizedAt      DateTime? @map("anonymized_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  applications  Application[]
+  consents      CandidateConsent[]
+  leads         Lead[]
+  notifications Notification[]
+  offers        Offer[] // D2 P1
+  employee      Employee? // D2 P1
+
+  @@index([nidHash])
+  @@map("candidates")
+}
+
+/// Consent history (the flag on candidates is the current value).
+model CandidateConsent {
+  id            BigInt   @id @default(autoincrement())
+  candidateId   String   @map("candidate_id") @db.Uuid
+  channel       Channel
+  granted       Boolean
+  source        String   @db.VarChar(40) // APPLICATION_FORM, STATUS_PAGE, WHATSAPP_STOP, HR
+  applicationId String?  @map("application_id") @db.Uuid
+  ip            String?  @db.Inet
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId, createdAt])
+  @@map("candidate_consents")
+}
+
+model Application {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  circularId        String            @map("circular_id") @db.Uuid
+  candidateId       String            @map("candidate_id") @db.Uuid
+  source            ApplicationSource @default(WEB_FORM)
+  submissionId      String            @unique @map("submission_id") @db.Uuid // answers, pinned to the form version
+  cvFileId          String?           @map("cv_file_id") @db.Uuid
+  expectedSalary    Decimal?          @map("expected_salary") @db.Decimal(14, 2)
+  status            ApplicationStatus @default(APPLIED)
+  statusChangedAt   DateTime          @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  holdReason        String?           @map("hold_reason") @db.VarChar(1000)
+  rejectionStage    RejectionStage?   @map("rejection_stage")
+  rejectionReason   String?           @map("rejection_reason") @db.VarChar(1000) // internal, never shown to the candidate
+  rejectionActionId String?           @map("rejection_action_id") @db.Uuid // scheduled_actions row for the email (null = email turned off)
+  rejectedAt        DateTime?         @map("rejected_at") @db.Timestamptz(3)
+  withdrawnReason   String?           @map("withdrawn_reason") @db.VarChar(1000)
+  editableUntil     DateTime?         @map("editable_until") @db.Timestamptz(3) // set when sorting starts; candidate edits stop
+  appliedAt         DateTime          @default(now()) @map("applied_at") @db.Timestamptz(3)
+  version           Int               @default(1)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  circular       Circular                   @relation(fields: [circularId], references: [id])
+  candidate      Candidate                  @relation(fields: [candidateId], references: [id])
+  submission     FormSubmission             @relation("ApplicationAnswers", fields: [submissionId], references: [id])
+  cvFile         File?                      @relation("ApplicationCv", fields: [cvFileId], references: [id])
+  statusHistory  ApplicationStatusHistory[]
+  shortlistItems ShortlistItem[]
+  lead           Lead?
+  invitations    InterviewInvitation[]
+  interviews     Interview[]
+  ceoDecisions   CeoDecision[]
+  offers         Offer[] // D2 P1
+
+  @@unique([circularId, candidateId]) // one application per person per circular (409 on repeat)
+  @@index([circularId, status])
+  @@index([status, statusChangedAt])
+  @@index([candidateId])
+  @@map("applications")
+}
+
+/// Every status change, for the History tab, reports and "time in stage".
+/// Written by applications.service.transition() only.
+model ApplicationStatusHistory {
+  id               BigInt             @id @default(autoincrement())
+  applicationId    String             @map("application_id") @db.Uuid
+  fromStatus       ApplicationStatus? @map("from_status")
+  toStatus         ApplicationStatus  @map("to_status")
+  actorType        ActorType          @map("actor_type")
+  actorUserId      String?            @map("actor_user_id") @db.Uuid
+  onBehalfOfUserId String?            @map("on_behalf_of_user_id") @db.Uuid
+  reason           String?            @db.VarChar(1000)
+  meta             Json? // e.g. { shortlistId, interviewId, routing: "SOME_LIKE" }
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actorUser   User?       @relation("StatusHistoryActor", fields: [actorUserId], references: [id])
+
+  @@index([applicationId, createdAt])
+  @@index([toStatus, createdAt])
+  @@map("application_status_history")
+}
+
+// ------------------------------- CV SORTING ----------------------------------
+
+/// A batch of sorting decisions submitted together for approval (Q11, Q12).
+/// One editable (DRAFT / RETURNED) batch per circular; while a batch waits
+/// for approval, new marks go into the next draft batch.
+model Shortlist {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  circularId       String          @map("circular_id") @db.Uuid
+  batchNo          Int             @map("batch_no")
+  status           ShortlistStatus @default(DRAFT)
+  createdById      String          @map("created_by_id") @db.Uuid
+  submittedById    String?         @map("submitted_by_id") @db.Uuid
+  submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  decidedById      String?         @map("decided_by_id") @db.Uuid // HR or CEO, whoever was first
+  onBehalfOfUserId String?         @map("on_behalf_of_user_id") @db.Uuid
+  decidedAt        DateTime?       @map("decided_at") @db.Timestamptz(3)
+  returnComment    String?         @map("return_comment") @db.VarChar(1000)
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  circular  Circular        @relation(fields: [circularId], references: [id])
+  decidedBy User?           @relation("ShortlistDecidedBy", fields: [decidedById], references: [id])
+  items     ShortlistItem[]
+
+  @@unique([circularId, batchNo])
+  @@map("shortlists")
+}
+
+model ShortlistItem {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  shortlistId   String       @map("shortlist_id") @db.Uuid
+  applicationId String       @map("application_id") @db.Uuid
+  decision      SortDecision
+  note          String?      @db.VarChar(1000) // required for NOT_SHORTLIST and HOLD (CHECK)
+  decidedById   String       @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime     @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  shortlist   Shortlist   @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id])
+  decidedBy   User        @relation("ShortlistItemDecidedBy", fields: [decidedById], references: [id])
+
+  @@unique([shortlistId, applicationId])
+  @@index([applicationId])
+  @@map("shortlist_items")
+}
+
+// --------------------------------- EMAIL LEADS -------------------------------
+
+/// One email to jobs@ (Q33). Becomes an application when the sender submits
+/// the form from the auto-reply link.
+model Lead {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  gmailMessageId String     @unique @map("gmail_message_id") @db.VarChar(64) // idempotent polling
+  gmailThreadId  String?    @map("gmail_thread_id") @db.VarChar(64)
+  fromEmail      String     @map("from_email") @db.Citext
+  fromName       String?    @map("from_name") @db.VarChar(200)
+  subject        String?    @db.VarChar(500)
+  bodySnippet    String?    @map("body_snippet") @db.VarChar(2000)
+  receivedAt     DateTime   @map("received_at") @db.Timestamptz(3)
+  circularId     String?    @map("circular_id") @db.Uuid // guessed from code/title in the subject; HR can change
+  candidateId    String?    @map("candidate_id") @db.Uuid // matched by email
+  status         LeadStatus @default(NEW)
+  autoRepliedAt  DateTime?  @map("auto_replied_at") @db.Timestamptz(3)
+  applicationId  String?    @unique @map("application_id") @db.Uuid
+  ignoredById    String?    @map("ignored_by_id") @db.Uuid
+  ignoredReason  String?    @map("ignored_reason") @db.VarChar(500)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  circular    Circular?        @relation(fields: [circularId], references: [id])
+  candidate   Candidate?       @relation(fields: [candidateId], references: [id])
+  application Application?     @relation(fields: [applicationId], references: [id])
+  attachments LeadAttachment[]
+
+  @@index([status, receivedAt(sort: Desc)])
+  @@index([fromEmail])
+  @@map("leads")
+}
+
+model LeadAttachment {
+  leadId String  @map("lead_id") @db.Uuid
+  fileId String  @map("file_id") @db.Uuid
+  isCv   Boolean @default(false) @map("is_cv") // first PDF/DOC(X) attachment
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  file File @relation("LeadFiles", fields: [fileId], references: [id])
+
+  @@id([leadId, fileId])
+  @@map("lead_attachments")
+}
+
+// --------------------------------- SAVED VIEWS --------------------------------
+
+/// Named filter sets per user and list page ("Saved view: My sorting queue").
+model SavedView {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  pageKey   String   @map("page_key") @db.VarChar(60) // applications, leads, interviews …
+  name      String   @db.VarChar(80)
+  filters   Json // the list's URL search params as an object, validated per page
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pageKey, name])
+  @@map("saved_views")
+}

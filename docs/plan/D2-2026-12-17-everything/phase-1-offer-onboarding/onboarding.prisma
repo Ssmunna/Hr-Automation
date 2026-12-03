@@ -1,0 +1,345 @@
+// =============================================================================
+// SAF · prisma/schema/onboarding.prisma  (D2 · Phase 1, card O-01)
+// Salary components, offers + offer lines, enrollments, employees, bank
+// accounts (encrypted), effective-dated salary structures, appointment
+// letters, ID card requests. Exclusion/partial indexes: onboarding-extras.sql.
+// Actor columns (created_by_id …) are plain UUIDs without relations on
+// purpose: audit_logs already tells who did what, and it keeps users lean.
+// =============================================================================
+
+enum ComponentKind {
+  EARNING
+  DEDUCTION
+}
+
+/// How the payroll engine treats a component (D2 P3). Codes are fixed; names editable.
+enum ComponentRole {
+  FIXED // base, used for per-day rate and PF
+  VARIABLE_KPI // paid × KPI % (capped 100 %)
+  HOUSE_RENT // used for per-day rate
+  ATTENDANCE_ALLOWANCE // paid only if the attendance condition holds
+  DPS // fixed monthly deduction
+  OTHER_EARNING // fixed monthly earning (mobile allowance …)
+  OTHER_DEDUCTION // fixed monthly deduction
+}
+
+enum ContractType {
+  PROBATIONARY
+  CONTRACTUAL
+  INTERNSHIP
+  PERMANENT // imported existing staff, confirmed employees
+}
+
+enum WorkHours {
+  FULL_TIME
+  PART_TIME
+}
+
+/// UI labels: design §6 (8 statuses).
+enum OfferStatus {
+  DRAFT // CEO filling the form
+  SCHEDULED // submitted, email waits for the 10 h scheduled action
+  ON_HOLD // scheduled email held by HR/CEO
+  SENT // email sent, waiting for Accept / Decline
+  ACCEPTED
+  DECLINED
+  EXPIRED // no answer by the deadline
+  CANCELLED // withdrawn before acceptance (reason)
+}
+
+enum EnrollmentStatus {
+  WAITING // link sent, candidate filling ("Waiting for candidate")
+  SUBMITTED
+  RETURNED // HR asked for corrections
+  APPROVED // locked; employee created
+}
+
+enum EmployeeStatus {
+  PRE_JOINING // created at enrollment approval, before the joining date
+  ACTIVE
+  SEPARATED
+}
+
+enum EmployeeSource {
+  HIRED // through SAF hiring + offer
+  IMPORTED // existing staff import (D2 P2)
+}
+
+enum StructureSource {
+  OFFER
+  IMPORT
+  REVISION // HR edit with an effective date
+}
+
+enum IdCardStatus {
+  PENDING
+  EXPORTED
+  DONE
+}
+
+// ---------------------------- SALARY COMPONENTS ------------------------------
+
+model SalaryComponent {
+  id        Int           @id @default(autoincrement())
+  code      String        @unique @db.VarChar(40) // FIXED, VARIABLE, HOUSE_RENT, ATTENDANCE_ALLOWANCE, DPS, MOBILE_ALLOWANCE …
+  name      String        @db.VarChar(80)
+  kind      ComponentKind
+  role      ComponentRole
+  isSystem  Boolean       @default(false) @map("is_system") // seeded core components cannot be deleted
+  sortOrder Int           @default(100) @map("sort_order")
+  isActive  Boolean       @default(true) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  offerLines     OfferLine[]
+  structureLines SalaryStructureLine[]
+
+  @@map("salary_components")
+}
+
+// ---------------------------------- OFFERS -----------------------------------
+
+model Offer {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  applicationId    String       @map("application_id") @db.Uuid
+  candidateId      String       @map("candidate_id") @db.Uuid
+  departmentId     Int          @map("department_id")
+  designation      String       @db.VarChar(120)
+  designationKey   String?      @map("designation_key") @db.VarChar(80) // letter template variant
+  contractType     ContractType @map("contract_type")
+  workHours        WorkHours    @default(FULL_TIME) @map("work_hours")
+  joiningDate      DateTime     @map("joining_date") @db.Date
+  trainingRequired Boolean      @default(false) @map("training_required")
+  trainingFrom     DateTime?    @map("training_from") @db.Date
+  trainingTo       DateTime?    @map("training_to") @db.Date
+  overtimeEligible Boolean      @default(false) @map("overtime_eligible")
+  overtimeMaxHours Int?         @map("overtime_max_hours") // per month
+  overtimeLevel    String?      @map("overtime_level") @db.VarChar(20) // rate level key (salary rules)
+  submissionId     String?      @unique @map("submission_id") @db.Uuid // admin-added offer fields (e.g. probation months)
+  earningsTotal    Decimal      @default(0) @map("earnings_total") @db.Decimal(14, 2)
+  deductionsTotal  Decimal      @default(0) @map("deductions_total") @db.Decimal(14, 2)
+  totalMonthly     Decimal      @default(0) @map("total_monthly") @db.Decimal(14, 2) // earnings − deductions (design)
+  status           OfferStatus  @default(DRAFT)
+  recordedManually Boolean      @default(false) @map("recorded_manually") // 9–16 Dec offers sent outside SAF
+  createdById      String       @map("created_by_id") @db.Uuid
+  submittedById    String?      @map("submitted_by_id") @db.Uuid
+  onBehalfOfUserId String?      @map("on_behalf_of_user_id") @db.Uuid
+  submittedAt      DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  sendActionId     String?      @map("send_action_id") @db.Uuid // scheduled_actions offer.send
+  sentAt           DateTime?    @map("sent_at") @db.Timestamptz(3)
+  responseDeadline DateTime?    @map("response_deadline") @db.Timestamptz(3)
+  respondedAt      DateTime?    @map("responded_at") @db.Timestamptz(3)
+  declineReason    String?      @map("decline_reason") @db.VarChar(1000)
+  cancelReason     String?      @map("cancel_reason") @db.VarChar(1000)
+  cancelledById    String?      @map("cancelled_by_id") @db.Uuid
+  version          Int          @default(1)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application        @relation(fields: [applicationId], references: [id])
+  candidate   Candidate          @relation(fields: [candidateId], references: [id])
+  department  Department         @relation(fields: [departmentId], references: [id])
+  lines       OfferLine[]
+  enrollment  Enrollment?
+  employee    Employee?
+  letter      AppointmentLetter?
+
+  @@index([status, updatedAt])
+  @@index([applicationId])
+  @@map("offers")
+}
+
+model OfferLine {
+  offerId     String  @map("offer_id") @db.Uuid
+  componentId Int     @map("component_id")
+  amount      Decimal @db.Decimal(14, 2)
+  note        String? @db.VarChar(200)
+
+  offer     Offer           @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  component SalaryComponent @relation(fields: [componentId], references: [id])
+
+  @@id([offerId, componentId])
+  @@map("offer_lines")
+}
+
+// -------------------------------- ENROLLMENT ---------------------------------
+
+model Enrollment {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  offerId        String           @unique @map("offer_id") @db.Uuid
+  candidateId    String           @map("candidate_id") @db.Uuid
+  submissionId   String?          @unique @map("submission_id") @db.Uuid // enrollment form answers (version pinned)
+  status         EnrollmentStatus @default(WAITING)
+  tokenId        String?          @map("token_id") @db.Uuid
+  invitedAt      DateTime         @default(now()) @map("invited_at") @db.Timestamptz(3)
+  submittedAt    DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  returnedReason String?          @map("returned_reason") @db.VarChar(1000)
+  approvedById   String?          @map("approved_by_id") @db.Uuid
+  approvedAt     DateTime?        @map("approved_at") @db.Timestamptz(3)
+  ezhrExportedAt DateTime?        @map("ezhr_exported_at") @db.Timestamptz(3)
+  version        Int              @default(1)
+
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@index([status, submittedAt])
+  @@map("enrollments")
+}
+
+// --------------------------------- EMPLOYEES ---------------------------------
+
+model Employee {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  code               String         @unique @db.VarChar(10) // SS-0114
+  source             EmployeeSource
+  candidateId        String?        @unique @map("candidate_id") @db.Uuid
+  offerId            String?        @unique @map("offer_id") @db.Uuid
+  userId             String?        @unique @map("user_id") @db.Uuid // login (EMPLOYEE role), created on the joining date
+  fullName           String         @map("full_name") @db.VarChar(160)
+  email              String         @unique @db.Citext // personal email for pay slips
+  phone              String?        @db.VarChar(20)
+  fatherName         String?        @map("father_name") @db.VarChar(160)
+  address            String?        @db.VarChar(500)
+  birthDate          DateTime?      @map("birth_date") @db.Date // pay-slip password uses the year
+  nidEnc             Bytes?         @map("nid_enc")
+  nidHash            String?        @map("nid_hash") @db.Char(64)
+  nidLast4           String?        @map("nid_last4") @db.VarChar(4)
+  bloodGroup         String?        @map("blood_group") @db.VarChar(3) // A+ … O-
+  photoFileId        String?        @map("photo_file_id") @db.Uuid
+  emergencyName      String?        @map("emergency_name") @db.VarChar(160)
+  emergencyRelation  String?        @map("emergency_relation") @db.VarChar(60)
+  emergencyPhone     String?        @map("emergency_phone") @db.VarChar(20)
+  departmentId       Int            @map("department_id")
+  designation        String         @db.VarChar(120)
+  designationKey     String?        @map("designation_key") @db.VarChar(80)
+  contractType       ContractType   @map("contract_type")
+  workHours          WorkHours      @default(FULL_TIME) @map("work_hours")
+  joiningDate        DateTime       @map("joining_date") @db.Date
+  probationEndDate   DateTime?      @map("probation_end_date") @db.Date
+  status             EmployeeStatus @default(PRE_JOINING)
+  separationDate     DateTime?      @map("separation_date") @db.Date // last working day (D2 P5)
+  separationReason   String?        @map("separation_reason") @db.VarChar(500)
+  payslipPasswordOff Boolean        @default(false) @map("payslip_password_off") // Q31: admin can turn off per employee
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  candidate    Candidate?            @relation(fields: [candidateId], references: [id])
+  offer        Offer?                @relation(fields: [offerId], references: [id])
+  user         User?                 @relation("EmployeeLogin", fields: [userId], references: [id])
+  department   Department            @relation(fields: [departmentId], references: [id])
+  photo        File?                 @relation("EmployeePhoto", fields: [photoFileId], references: [id])
+  bankAccounts EmployeeBankAccount[]
+  structures   SalaryStructure[]
+  idCards      IdCardRequest[]
+  letters      AppointmentLetter[]
+
+  // payroll (D2 P2)
+  attendanceDays      AttendanceDay[]
+  attendanceSummaries AttendanceSummary[]
+  kpiEntries          KpiEntry[]
+  revenueShares       RevenueShareEntry[]
+  taxSettings         EmployeeTaxSetting[]
+  payrollItems        PayrollItem[]
+
+  @@index([departmentId, status])
+  @@index([status, joiningDate])
+  @@map("employees")
+}
+
+/// Bank details (Q29, Q30, Q45). Account number encrypted (AES-256-GCM) with
+/// a blind index for duplicate checks; only last 4 shown. One active account.
+model EmployeeBankAccount {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  bankName          String    @default("Janata Bank") @map("bank_name") @db.VarChar(80)
+  isJanata          Boolean   @default(true) @map("is_janata") // false → excluded from the bank sheet, paid manually
+  branchName        String?   @map("branch_name") @db.VarChar(120)
+  routingNumber     String?   @map("routing_number") @db.VarChar(20)
+  accountName       String    @map("account_name") @db.VarChar(160)
+  accountNumberEnc  Bytes     @map("account_number_enc")
+  accountNumberHash String    @map("account_number_hash") @db.Char(64)
+  last4             String    @db.VarChar(4)
+  isActive          Boolean   @default(true) @map("is_active")
+  createdById       String?   @map("created_by_id") @db.Uuid // null = candidate via enrollment
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deactivatedAt     DateTime? @map("deactivated_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([accountNumberHash])
+  @@map("employee_bank_accounts")
+}
+
+/// Effective-dated salary (design "Salary structure" tab). Periods of one
+/// employee never overlap (exclusion constraint); effective_to null = current.
+model SalaryStructure {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  employeeId       String          @map("employee_id") @db.Uuid
+  effectiveFrom    DateTime        @map("effective_from") @db.Date
+  effectiveTo      DateTime?       @map("effective_to") @db.Date // inclusive last day
+  source           StructureSource
+  offerId          String?         @map("offer_id") @db.Uuid
+  overtimeEligible Boolean         @default(false) @map("overtime_eligible")
+  overtimeMaxHours Int?            @map("overtime_max_hours")
+  overtimeLevel    String?         @map("overtime_level") @db.VarChar(20)
+  changeReason     String?         @map("change_reason") @db.VarChar(500)
+  createdById      String?         @map("created_by_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee              @relation(fields: [employeeId], references: [id])
+  lines    SalaryStructureLine[]
+
+  @@index([employeeId, effectiveFrom])
+  @@map("salary_structures")
+}
+
+model SalaryStructureLine {
+  structureId String  @map("structure_id") @db.Uuid
+  componentId Int     @map("component_id")
+  amount      Decimal @db.Decimal(14, 2)
+
+  structure SalaryStructure @relation(fields: [structureId], references: [id], onDelete: Cascade)
+  component SalaryComponent @relation(fields: [componentId], references: [id])
+
+  @@id([structureId, componentId])
+  @@map("salary_structure_lines")
+}
+
+// ------------------------- LETTERS AND ID CARDS ------------------------------
+
+/// The appointment letter as sent (Q22): rendered from the most specific
+/// template, optionally edited by HR for this one letter, kept for the record.
+model AppointmentLetter {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  offerId           String    @unique @map("offer_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  templateVersionId String    @map("template_version_id") @db.Uuid
+  subject           String    @db.VarChar(300)
+  bodyHtml          String    @map("body_html")
+  editedByHr        Boolean   @default(false) @map("edited_by_hr")
+  sentById          String?   @map("sent_by_id") @db.Uuid
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(3)
+  notificationId    String?   @map("notification_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  offer    Offer    @relation(fields: [offerId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("appointment_letters")
+}
+
+model IdCardRequest {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  employeeId  String       @map("employee_id") @db.Uuid
+  reason      String       @default("NEW") @db.VarChar(20) // NEW, REPRINT
+  status      IdCardStatus @default(PENDING)
+  requestedAt DateTime     @default(now()) @map("requested_at") @db.Timestamptz(3)
+  exportedAt  DateTime?    @map("exported_at") @db.Timestamptz(3)
+  exportId    String?      @map("export_id") @db.Uuid // the CSV+ZIP export batch (files)
+  doneAt      DateTime?    @map("done_at") @db.Timestamptz(3)
+  doneById    String?      @map("done_by_id") @db.Uuid
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([status, requestedAt])
+  @@map("id_card_requests")
+}
