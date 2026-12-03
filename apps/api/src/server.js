@@ -1,4 +1,23 @@
+import { loadEnv } from './config/env.js';
+import { createLogger } from './lib/logger.js';
+import { createPrisma } from './lib/prisma.js';
+import { createRedis } from './lib/redis.js';
+import { createStorage } from './lib/storage.js';
 import { buildApp } from './app.js';
 
-const port = Number(process.env.PORT ?? 3000);
-buildApp().listen(port, '127.0.0.1', () => console.log(`saf-api listening on 127.0.0.1:${port}`));
+const env = loadEnv();
+const logger = createLogger({ level: env.LOG_LEVEL });
+const app = buildApp({
+  env,
+  logger,
+  prisma: createPrisma(),
+  redis: createRedis(env.REDIS_URL),
+  storage: createStorage({
+    endpoint: env.MINIO_ENDPOINT,
+    accessKey: env.MINIO_ACCESS_KEY,
+    secretKey: env.MINIO_SECRET_KEY,
+    bucket: env.MINIO_BUCKET,
+  }),
+});
+
+app.listen(env.PORT, '127.0.0.1', () => logger.info(`saf-api listening on 127.0.0.1:${env.PORT}`));
