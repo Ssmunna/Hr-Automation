@@ -118,3 +118,8 @@ registerEvent('delegation.created', {
     },
   },
 });
+
+registerEvent('channel.telegram_disabled', {
+  variables: () => ({}),
+  sample: {},
+});

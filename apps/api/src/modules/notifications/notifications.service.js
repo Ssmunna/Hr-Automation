@@ -28,6 +28,24 @@ export function createNotificationsService(deps) {
   const addressFor = (channel, r) =>
     ({ EMAIL: r.email, WHATSAPP: r.phone, TELEGRAM: r.telegramChatId, IN_APP: r.userId })[channel];
 
+  /** The person blocked the bot or left the chat: stop sending there and tell them in the app. */
+  async function disableTelegramLink(n, err) {
+    if (!/blocked|chat not found|deactivated|kicked/i.test(err.message) || !n.toAddress) return;
+    const link = await prisma.userChannelLink.findFirst({
+      where: { channel: 'TELEGRAM', externalId: n.toAddress, isEnabled: true },
+    });
+    if (!link) return;
+    await prisma.$transaction(async (tx) => {
+      await tx.userChannelLink.update({ where: { id: link.id }, data: { isEnabled: false } });
+      await emit(
+        tx,
+        'channel.telegram_disabled',
+        { entityType: 'User', entityId: link.userId },
+        { userId: link.userId },
+      );
+    });
+  }
+
   async function integrationEnabled(channel) {
     if (channel === 'EMAIL' || channel === 'IN_APP') return true;
     const row = await prisma.integrationCredential.findUnique({
@@ -303,6 +321,7 @@ export function createNotificationsService(deps) {
           !(err instanceof RetryableError) ||
           attemptsMade + 1 >= attempts;
         await fail(err, permanent);
+        if (permanent && n.channel === 'TELEGRAM') await disableTelegramLink(n, err);
         if (permanent) {
           const integration =
             n.channel.toLowerCase() === 'email' ? 'gmail' : n.channel.toLowerCase();

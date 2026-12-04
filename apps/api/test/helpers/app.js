@@ -14,6 +14,9 @@ export const env = {
   APP_URL: 'http://localhost:5173',
   APP_VERSION: 'test',
   SESSION_SECRET: 'x'.repeat(40),
+  TELEGRAM_BOT_TOKEN: 'test-token',
+  TELEGRAM_BOT_USERNAME: 'saf_test_bot',
+  TELEGRAM_WEBHOOK_SECRET: 'telegram-test-secret',
 };
 
 /** Fixed keys for tests; a second key exists so rotation can be exercised. */

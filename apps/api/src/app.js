@@ -8,6 +8,8 @@ import { requestId } from './middleware/requestId.js';
 import { requestLog } from './middleware/requestLog.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { webhooksRouter } from './modules/channels/channels.routes.js';
+import { createChannelsService } from './modules/channels/channels.service.js';
 import { csrf } from './middleware/csrf.js';
 import { session } from './middleware/session.js';
 import { createAuthService } from './modules/auth/auth.service.js';
@@ -49,6 +51,7 @@ export function buildApp(deps) {
         appUrl: deps.env.APP_URL,
       }),
     );
+  app.use('/webhooks', webhooksRouter(createChannelsService(deps)));
   app.use('/api/v1', buildRoutes({ ...deps, auth, access, version: deps.env.APP_VERSION }));
   app.use(notFound);
   app.use(errorHandler(deps.logger));

@@ -54,19 +54,20 @@ describe.skipIf(!process.env.DATABASE_URL)('core schema (SE-01, FB-06)', () => {
     expect(found?.id).toBe(u.id);
   });
 
-  it('every role has permissions and WhatsApp/Telegram rules are seeded disabled', async () => {
+  it('every role has permissions; WhatsApp rules are seeded disabled and Telegram only ever targets staff', async () => {
     const roles = await prisma.role.findMany({
       include: { _count: { select: { permissions: true } } },
     });
     expect(roles).toHaveLength(9);
     for (const r of roles) expect(r._count.permissions).toBeGreaterThan(0);
-    const on = await prisma.notificationRule.count({
-      where: {
-        channel: { in: ['WHATSAPP', 'TELEGRAM'] },
-        isEnabled: true,
-        NOT: { eventKey: { startsWith: 'test.' } },
-      },
+    const notTest = { NOT: { eventKey: { startsWith: 'test.' } } };
+    const whatsapp = await prisma.notificationRule.count({
+      where: { channel: 'WHATSAPP', isEnabled: true, ...notTest },
     });
-    expect(on).toBe(0);
+    expect(whatsapp).toBe(0);
+    const candidateTelegram = await prisma.notificationRule.count({
+      where: { channel: 'TELEGRAM', audience: 'CANDIDATE', ...notTest },
+    });
+    expect(candidateTelegram).toBe(0);
   });
 });

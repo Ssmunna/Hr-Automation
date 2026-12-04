@@ -344,6 +344,9 @@ function Header({ tasks, unread }: { tasks: number; unread: number }) {
             <DropdownMenuItem onSelect={() => navigate('/app/me/delegations')}>
               Delegations
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/app/me/channels')}>
+              Connect Telegram
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={async () => {

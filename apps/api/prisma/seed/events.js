@@ -1,11 +1,12 @@
 // Event catalogue and default channel matrix (08-notifications-templates.md §8).
 // Audience spec: "AUDIENCE:letters" with E = email, A = in-app, T = telegram, W = whatsapp.
-// WhatsApp and Telegram rules are seeded disabled; email and in-app are enabled.
+// WhatsApp rules are seeded disabled (off until Meta approves); email, in-app and staff Telegram are enabled.
 const CHANNELS = { E: 'EMAIL', A: 'IN_APP', T: 'TELEGRAM', W: 'WHATSAPP' };
 
 const rows = [
   ['auth.invited', 'Staff invited', 'SYSTEM', 'USER:E'],
   ['auth.password_reset_requested', 'Password reset requested', 'SYSTEM', 'USER:E'],
+  ['channel.telegram_disabled', 'Telegram disconnected', 'SYSTEM', 'USER:A'],
   ['reminder.digest', 'Daily reminder digest', 'SYSTEM', 'USER:EAT'],
   ['reminder.escalated', 'Reminder escalated', 'SYSTEM', 'HR:EA'],
   ['integration.failed', 'Integration failed', 'SYSTEM', 'ADMIN:EA'],
@@ -89,7 +90,8 @@ export const EVENTS = rows.map(([key, name, category, ...audiences]) => ({
     return [...letters].map((l) => ({
       audience,
       channel: CHANNELS[l],
-      isEnabled: l === 'E' || l === 'A',
+      // Telegram only ever appears on staff audiences and stays inert until the bot is connected (integration check).
+      isEnabled: l !== 'W',
     }));
   }),
 }));

@@ -19,6 +19,8 @@ const schema = z.object({
   GMAIL_SENDER: z.email().optional(),
   GOOGLE_SA_JSON_PATH: z.string().optional(),
   TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_BOT_USERNAME: z.string().optional(), // for the t.me/<bot>?start=<token> link
+  TELEGRAM_WEBHOOK_SECRET: z.string().min(16).optional(), // checked on every webhook call
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_ID: z.string().optional(),
   WHATSAPP_DRY_RUN: z

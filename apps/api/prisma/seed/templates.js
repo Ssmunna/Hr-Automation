@@ -132,6 +132,11 @@ const CONTENT = {
     html: '<p><b>{{candidate.fullName}}</b> was selected for <b>{{circular.title}}</b> by {{decidedBy.name}}{{#if onBehalfOf.name}}, acting for {{onBehalfOf.name}}{{/if}}. The candidate has not been told yet.</p><p><a href="{{actionUrl}}">Open the application</a></p>',
     text: '{{candidate.fullName}} was selected for {{circular.title}} by {{decidedBy.name}}. The candidate has not been told yet. {{actionUrl}}',
   },
+  'channel.telegram_disabled': {
+    subject: 'Telegram was disconnected',
+    html: '<p>SAF could not reach your Telegram any more (the bot was blocked or the chat was removed), so it stopped sending there. Reconnect it from your profile menu.</p>',
+    text: 'SAF could not reach your Telegram any more, so it stopped sending there. Reconnect it from your profile menu (Connect Telegram).',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',
