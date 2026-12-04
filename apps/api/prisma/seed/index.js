@@ -51,7 +51,9 @@ async function seedAdmin() {
       subjectType: 'USER',
       subjectId: user.id,
     });
-    console.log(`Admin invite link (shown once, valid 24 h): ${process.env.APP_URL}/invite/${raw}`);
+    console.log(
+      `Admin invite link (shown once, valid 24 h): ${process.env.APP_URL}/set-password/${raw}`,
+    );
   }
   const has = await prisma.userRole.findFirst({
     where: { userId: user.id, roleId: admin.id, departmentId: null },

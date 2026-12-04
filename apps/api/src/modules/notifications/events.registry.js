@@ -23,9 +23,9 @@ const abs = (deps, path) => `${deps.env.APP_URL}${path}`;
 
 registerEvent('auth.invited', {
   variables: (p, deps) => ({
-    invite: { url: abs(deps, `/invite/${p.token}`), expiresInHours: 24 },
+    invite: { url: abs(deps, `/set-password/${p.token}`), expiresInHours: 24 },
   }),
-  sample: { invite: { url: 'https://saf.example/invite/abc', expiresInHours: 24 } },
+  sample: { invite: { url: 'https://saf.example/set-password/abc', expiresInHours: 24 } },
   secret: ['invite.url'],
 });
 registerEvent('auth.password_reset_requested', {

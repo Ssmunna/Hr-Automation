@@ -18,6 +18,13 @@ export function usersRouter(service) {
   const router = Router();
   const manage = [requireAuth, requirePermission('user.manage')];
 
+  // People picker for the CEO's delegation form: only holders of an approval permission may list names.
+  router.get(
+    '/directory/users',
+    requireAuth,
+    requirePermission('payroll.approve'),
+    async (req, res) => res.json({ data: await service.directory(req.ctx.userId) }),
+  );
   router.get('/users', ...manage, validate({ query: userListQuery }), async (req, res) =>
     res.json(await service.list(req.valid.query)),
   );

@@ -28,6 +28,14 @@ export function createUsersService({ prisma, auth, access }) {
   };
 
   return {
+    /** Active people for pickers (delegations). Names and emails only. */
+    directory: (excludeUserId) =>
+      prisma.user.findMany({
+        where: { status: 'ACTIVE', id: { not: excludeUserId } },
+        select: { id: true, name: true, email: true },
+        orderBy: { name: 'asc' },
+      }),
+
     async list(query) {
       const where = {
         ...(query.status ? { status: query.status } : {}),

@@ -1,0 +1,67 @@
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details?: { path: string; message: string }[];
+  requestId?: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public body: ApiErrorBody,
+  ) {
+    super(body.message);
+  }
+  get code() {
+    return this.body.code;
+  }
+  /** Server `VALIDATION_FAILED` details keyed by field path (without the `body.` prefix) for react-hook-form. */
+  fieldErrors(): Record<string, string> {
+    return Object.fromEntries(
+      (this.body.details ?? []).map((d) => [
+        d.path.replace(/^(body|query|params|answers)\./, ''),
+        d.message,
+      ]),
+    );
+  }
+}
+
+type Init = Omit<RequestInit, 'body'> & { body?: unknown; idempotencyKey?: string };
+
+/** Signed-in calls: same-origin cookie, JSON, the CSRF header on every change, errors as ApiError. */
+export async function api<T = unknown>(path: string, init: Init = {}): Promise<T> {
+  const { body, idempotencyKey, headers, ...rest } = init;
+  const method = (rest.method ?? 'GET').toUpperCase();
+  const res = await fetch(`/api/v1${path}`, {
+    ...rest,
+    method,
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(method !== 'GET' ? { 'X-Requested-With': 'saf-web' } : {}),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 204) return undefined as T;
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new ApiError(
+      res.status,
+      json?.error ?? { code: 'INTERNAL', message: 'Something went wrong' },
+    );
+    if (res.status === 401 && !path.startsWith('/auth/login'))
+      window.dispatchEvent(new CustomEvent('saf:unauthenticated'));
+    throw err;
+  }
+  return json as T;
+}
+
+/** Unwraps `{ data }`. */
+export const get = async <T>(path: string) => (await api<{ data: T }>(path)).data;
+export const send = async <T = unknown>(method: string, path: string, body?: unknown) =>
+  (await api<{ data: T }>(path, { method, body })).data;
+
+export const newIdempotencyKey = () => crypto.randomUUID();

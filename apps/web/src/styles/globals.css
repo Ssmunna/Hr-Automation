@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+@import '@fontsource/noto-sans-bengali/400.css';
+@import '@fontsource/noto-sans-bengali/600.css';
+
+/* SAF light theme. Values from "Style guide foundations.png" + token guide. Never write a hex colour in a component. */
+:root {
+  --radius: 0.5rem; /* 8 px cards, panels, dialogs; rounded-md = 6 px controls */
+
+  --background: #ffffff; /* staff content area, public cards */
+  --foreground: #0f172a; /* main text (guide: ink) */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e; /* teal: primary buttons, active menu, links, focus */
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9; /* secondary button, chips; also portal/email page bg */
+  --secondary-foreground: #0f172a;
+  --muted: #f8fafc; /* table header, read-only fields, public page bg (guide: page-2) */
+  --muted-foreground: #5a6a7e; /* captions, labels, sub-lines (guide: muted-2) */
+  --accent: #e6f4f2; /* selected row, active menu bg, bulk bar (guide: primary-soft) */
+  --accent-foreground: #0f766e;
+  --destructive: #dc2626;
+  --border: #e2e8f0;
+  --input: #cbd5e1; /* input + outline-button border (guide: border-strong) */
+  --ring: #0f766e;
+
+  /* SAF extras */
+  --foreground-2: #334155; /* sidebar text (guide: ink-2) */
+  --foreground-3: #475569; /* secondary text (guide: muted) */
+  --faint: #94a3b8; /* disabled text, placeholders */
+  --primary-tint: #f0faf9; /* expanded row, highlighted card */
+  --destructive-text: #b91c1c;
+  --success: #15803d;
+  --warning: #b45309;
+  --info: #1d4ed8;
+  --scrim: rgb(15 23 42 / 0.45);
+  --shadow-dialog: 0 20px 50px rgb(15 23 42 / 0.3);
+
+  /* Status tones: always dot + word, never colour alone */
+  --tone-grey-bg: #f1f5f9;
+  --tone-grey-fg: #475569;
+  --tone-grey-dot: #64748b;
+  --tone-blue-bg: #dbeafe;
+  --tone-blue-fg: #1e40af;
+  --tone-blue-dot: #2563eb;
+  --tone-amber-bg: #fef3c7;
+  --tone-amber-fg: #92400e;
+  --tone-amber-dot: #d97706;
+  --tone-green-bg: #dcfce7;
+  --tone-green-fg: #166534;
+  --tone-green-dot: #16a34a;
+  --tone-red-bg: #fee2e2;
+  --tone-red-fg: #991b1b;
+  --tone-red-dot: #dc2626;
+
+  /* Banners (lighter fill + border) */
+  --banner-amber-bg: #fffbeb;
+  --banner-amber-border: #fcd34d;
+  --banner-amber-fg: #78350f;
+  --banner-red-bg: #fef2f2;
+  --banner-red-border: #fca5a5;
+  --banner-red-fg: #991b1b;
+  --banner-green-bg: #f0fdf4;
+  --banner-green-border: #86efac;
+  --banner-green-fg: #166534;
+
+  /* shadcn sidebar block */
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6f4f2;
+  --sidebar-accent-foreground: #0f766e;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0f766e;
+}
+
+@theme inline {
+  --font-sans: 'Inter', 'Noto Sans Bengali', Arial, Helvetica, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-foreground-2: var(--foreground-2);
+  --color-foreground-3: var(--foreground-3);
+  --color-faint: var(--faint);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-tint: var(--primary-tint);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-text: var(--destructive-text);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-tone-grey-bg: var(--tone-grey-bg);
+  --color-tone-grey-fg: var(--tone-grey-fg);
+  --color-tone-grey-dot: var(--tone-grey-dot);
+  --color-tone-blue-bg: var(--tone-blue-bg);
+  --color-tone-blue-fg: var(--tone-blue-fg);
+  --color-tone-blue-dot: var(--tone-blue-dot);
+  --color-tone-amber-bg: var(--tone-amber-bg);
+  --color-tone-amber-fg: var(--tone-amber-fg);
+  --color-tone-amber-dot: var(--tone-amber-dot);
+  --color-tone-green-bg: var(--tone-green-bg);
+  --color-tone-green-fg: var(--tone-green-fg);
+  --color-tone-green-dot: var(--tone-green-dot);
+  --color-tone-red-bg: var(--tone-red-bg);
+  --color-tone-red-fg: var(--tone-red-fg);
+  --color-tone-red-dot: var(--tone-red-dot);
+  --color-banner-amber-bg: var(--banner-amber-bg);
+  --color-banner-amber-border: var(--banner-amber-border);
+  --color-banner-amber-fg: var(--banner-amber-fg);
+  --color-banner-red-bg: var(--banner-red-bg);
+  --color-banner-red-border: var(--banner-red-border);
+  --color-banner-red-fg: var(--banner-red-fg);
+  --color-banner-green-bg: var(--banner-green-bg);
+  --color-banner-green-border: var(--banner-green-border);
+  --color-banner-green-fg: var(--banner-green-fg);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px); /* 6 px: inputs, buttons */
+  --radius-lg: var(--radius); /* 8 px: cards, panels, dialogs */
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-dialog: var(--shadow-dialog);
+
+  --text-caption: 12px;
+  --text-caption--line-height: 16px; /* labels, badges, column headers (500) */
+  --text-small: 13px;
+  --text-small--line-height: 20px; /* table buttons, sub-lines */
+  --text-body: 14px;
+  --text-body--line-height: 22px; /* default, table cells */
+  --text-lead: 16px;
+  --text-lead--line-height: 24px; /* card titles, banners (600) */
+  --text-h2: 20px;
+  --text-h2--line-height: 28px; /* dialog titles, section heads (600) */
+  --text-title: 24px;
+  --text-title--line-height: 32px; /* page title, big numbers (600) */
+  --text-display: 30px;
+  --text-display--line-height: 36px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-body text-foreground font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+}

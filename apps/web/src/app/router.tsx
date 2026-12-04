@@ -1,0 +1,59 @@
+import { createBrowserRouter, createMemoryRouter, Navigate } from 'react-router';
+import { AppShell } from '@/app/layouts/AppShell';
+import { AuthLayout } from '@/app/layouts/AuthLayout';
+import { RequireAuth } from '@/app/guards';
+import { ForgotPasswordPage, LoginPage, SetPasswordPage } from '@/features/auth/pages';
+import { HomePage } from '@/features/tasks/HomePage';
+import { InboxPage } from '@/features/notifications/InboxPage';
+import { NotFoundPage } from '@/app/NotFound';
+import { UsersPage } from '@/features/admin/UsersPage';
+import { UserDetailPage } from '@/features/admin/UserDetailPage';
+import { RolesPage } from '@/features/admin/RolesPage';
+import { DepartmentsPage } from '@/features/admin/DepartmentsPage';
+import { LocationsPage } from '@/features/admin/LocationsPage';
+import { DelegationsPage } from '@/features/admin/DelegationsPage';
+
+/** Route tree (design doc §5). Each delivery card adds its routes here; page files stay in features/<x>/. */
+export const routes = [
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/forgot', element: <ForgotPasswordPage /> },
+      { path: '/set-password/:token', element: <SetPasswordPage mode="invite" /> },
+      { path: '/reset-password/:token', element: <SetPasswordPage mode="reset" /> },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        path: '/app',
+        element: <AppShell />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'inbox', element: <InboxPage /> },
+          ...adminRoutes(),
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+  { path: '/', element: <Navigate to="/app" replace /> },
+  { path: '*', element: <NotFoundPage standalone /> },
+];
+
+function adminRoutes() {
+  return [
+    { path: 'admin/users', element: <UsersPage /> },
+    { path: 'admin/users/:id', element: <UserDetailPage /> },
+    { path: 'admin/roles', element: <RolesPage /> },
+    { path: 'admin/departments', element: <DepartmentsPage /> },
+    { path: 'admin/locations', element: <LocationsPage /> },
+    { path: 'me/delegations', element: <DelegationsPage /> },
+  ];
+}
+
+export const createRouter = () => createBrowserRouter(routes);
+export const createTestRouter = (initial: string) =>
+  createMemoryRouter(routes, { initialEntries: [initial] });

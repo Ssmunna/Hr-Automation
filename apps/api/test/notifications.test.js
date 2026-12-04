@@ -449,7 +449,7 @@ describe.skipIf(!hasDb)('notification engine (NT-01 … NT-10)', () => {
       .filter((n) => n.eventKey === 'auth.invited' && n.channel === 'EMAIL')
       .at(-1);
     await service.send(mine.id);
-    expect(sent.EMAIL.at(-1).html).toContain('https://saf.test/invite/SECRET-INVITE-TOKEN');
+    expect(sent.EMAIL.at(-1).html).toContain('https://saf.test/set-password/SECRET-INVITE-TOKEN');
     const after = await prisma.notification.findUniqueOrThrow({ where: { id: mine.id } });
     expect(JSON.stringify(after)).not.toContain('SECRET-INVITE-TOKEN');
     expect(
