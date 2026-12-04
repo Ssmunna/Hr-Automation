@@ -82,6 +82,18 @@ export const routes = [
         }),
       },
       {
+        path: '/book/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/public/BookingPage')).BookingPage,
+        }),
+      },
+      {
+        path: '/book/:token/manage',
+        lazy: async () => ({
+          Component: (await import('@/features/public/BookingPage')).ManageBookingPage,
+        }),
+      },
+      {
         path: '/jobs/:slug',
         lazy: async () => ({ Component: (await import('@/features/public/JobPage')).JobPage }),
       },
