@@ -109,9 +109,10 @@ export function createSchedulerService({ prisma, queues, logger }) {
     },
 
     /** A run time already in the past becomes "now": nothing is skipped, nothing fires in a burst of old times. */
-    async resume(ctx, id) {
+    async resume(ctx, id, { adjustRunAt } = {}) {
       const before = await find(id);
-      const runAt = before.runAt > clock.now() ? before.runAt : clock.now();
+      const base = before.runAt > clock.now() ? before.runAt : clock.now();
+      const runAt = adjustRunAt ? await adjustRunAt(base) : base;
       const { after } = await transition(ctx, id, {
         from: ['ON_HOLD'],
         to: 'PENDING',
@@ -136,6 +137,8 @@ export function createSchedulerService({ prisma, queues, logger }) {
     },
 
     async runNow(ctx, id) {
+      // A type may refuse "run now" (a rejection email must not go out at night).
+      await getActionType((await find(id)).type)?.beforeRunNow?.(await find(id), { prisma });
       const { after } = await transition(ctx, id, {
         from: ['PENDING', 'ENQUEUED'],
         to: 'PENDING',
