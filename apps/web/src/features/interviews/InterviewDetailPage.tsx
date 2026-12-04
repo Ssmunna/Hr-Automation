@@ -49,8 +49,27 @@ interface Detail {
     feedbackSubmitted: boolean;
   }[];
   feedback: { submitted: number; expected: number };
+  routing: {
+    outcome: 'ALL_LIKE' | 'SOME_LIKE' | 'NONE_LIKE';
+    routedAt: string;
+    rejectionEmailAt: string | null;
+  } | null;
   canGiveFeedback: boolean;
-  actions: { reschedule: boolean; cancel: boolean; noShow: boolean; addPanel: boolean };
+  actions: {
+    reschedule: boolean;
+    cancel: boolean;
+    noShow: boolean;
+    addPanel: boolean;
+    manageFeedback?: boolean;
+  };
+}
+interface FeedbackItem {
+  id: string;
+  reviewer: { id: string; name: string };
+  role: string;
+  verdict: 'LIKE' | 'DISLIKE';
+  reasoning: string;
+  answers: { label: string; type: string; value: unknown }[];
 }
 interface SlotOption {
   id: string;
@@ -210,13 +229,35 @@ function AddPanelDialog({
   );
 }
 
+const ROUTING_TITLE = (d: Detail, items?: FeedbackItem[]) => {
+  const r = d.routing!;
+  const total = d.panel.filter((m) => !m.excused).length;
+  const likes = items?.filter((f) => f.verdict === 'LIKE').length;
+  if (r.outcome === 'ALL_LIKE')
+    return `${total === 2 ? 'Both reviewers' : 'All reviewers'} liked → invited to the final interview`;
+  if (r.outcome === 'SOME_LIKE')
+    return `${likes ?? 'Some'} of ${total} liked → waiting for the CEO to choose`;
+  return `No reviewer liked → rejection email ${r.rejectionEmailAt ? `scheduled ${formatDateTime(r.rejectionEmailAt)}` : 'not scheduled'}`;
+};
+
 function InterviewDetailContent() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<'reschedule' | 'cancel' | 'noshow' | 'panel' | null>(null);
+  const [member, setMember] = useState<{
+    kind: 'excuse' | 'reopen';
+    userId: string;
+    name: string;
+  } | null>(null);
   const q = useQuery({
     queryKey: ['interviews', id],
     queryFn: () => get<Detail>(`/interviews/${id}`),
+  });
+  // Other people's feedback is only readable after giving your own; a 403 simply hides the section.
+  const fb = useQuery({
+    queryKey: ['interviews', id, 'feedback'],
+    queryFn: () => get<{ items: FeedbackItem[] }>(`/interviews/${id}/feedback`),
+    retry: false,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['interviews'] });
   const close = () => setDialog(null);
@@ -276,6 +317,26 @@ function InterviewDetailContent() {
       {d.status === 'NO_SHOW' && (
         <Banner kind="red" className="mb-4" title="The candidate did not attend">
           The application is on hold. HR decides whether to re-invite or reject.
+        </Banner>
+      )}
+      {d.routing && (
+        <Banner
+          kind={
+            d.routing.outcome === 'ALL_LIKE'
+              ? 'green'
+              : d.routing.outcome === 'SOME_LIKE'
+                ? 'amber'
+                : 'red'
+          }
+          className="mb-4"
+          title={ROUTING_TITLE(d, fb.data?.items)}
+        >
+          {d.routing.outcome === 'ALL_LIKE' &&
+            'SAF sent the booking link to the candidate automatically.'}
+          {d.routing.outcome === 'SOME_LIKE' &&
+            'The CEO sees the reviews and decides whether to take the final interview.'}
+          {d.routing.outcome === 'NONE_LIKE' &&
+            'You can hold or cancel the email from Scheduled actions before it sends.'}
         </Banner>
       )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -379,6 +440,24 @@ function InterviewDetailContent() {
                     {ROLE[m.role as keyof typeof ROLE]}
                   </p>
                 </div>
+                {a.manageFeedback && !m.excused && !m.feedbackSubmitted && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setMember({ kind: 'excuse', userId: m.userId, name: m.name })}
+                  >
+                    Excuse
+                  </Button>
+                )}
+                {a.manageFeedback && m.feedbackSubmitted && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setMember({ kind: 'reopen', userId: m.userId, name: m.name })}
+                  >
+                    Reopen
+                  </Button>
+                )}
                 {m.excused ? (
                   <StatusBadge label="Excused" tone="grey" />
                 ) : m.feedbackSubmitted ? (
@@ -392,6 +471,69 @@ function InterviewDetailContent() {
         </div>
       </div>
 
+      {fb.data && fb.data.items.length > 0 && (
+        <section className="mt-6" aria-label="Feedback">
+          <h2 className="mb-3 text-lead font-semibold">Feedback</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {fb.data.items.map((f) => (
+              <div key={f.id} className="rounded-lg border border-border bg-card p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-body font-semibold">{f.reviewer.name}</p>
+                  <StatusBadge
+                    label={f.verdict === 'LIKE' ? 'Like' : 'Don’t like'}
+                    tone={f.verdict === 'LIKE' ? 'green' : 'red'}
+                  />
+                </div>
+                <p className="text-small text-muted-foreground">
+                  {ROLE[f.role as keyof typeof ROLE]}
+                </p>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-body">
+                  {f.answers
+                    .filter((x) => x.type === 'RATING')
+                    .map((x) => (
+                      <div key={x.label} className="flex justify-between">
+                        <dt className="text-muted-foreground">{x.label}</dt>
+                        <dd className="font-medium">{String(x.value)}/5</dd>
+                      </div>
+                    ))}
+                </dl>
+                <p className="mt-3 text-body">{f.reasoning}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <ConfirmDialog
+        open={member !== null}
+        onOpenChange={(o) => !o && setMember(null)}
+        title={
+          member?.kind === 'excuse'
+            ? `Excuse ${member.name}?`
+            : `Reopen ${member?.name}'s feedback?`
+        }
+        description={
+          member?.kind === 'excuse'
+            ? 'They no longer count, so the decision can be made without their feedback.'
+            : 'Their feedback is removed (the record keeps a copy) and they are asked to give it again.'
+        }
+        confirmLabel={member?.kind === 'excuse' ? 'Excuse' : 'Reopen feedback'}
+        requireReason
+        onConfirm={async (reason) => {
+          if (!member) return;
+          try {
+            await post(
+              member.kind === 'excuse'
+                ? `/interviews/${d.id}/panel/${member.userId}/excuse`
+                : `/interviews/${d.id}/feedback/${member.userId}/reopen`,
+              { reason },
+            );
+            setMember(null);
+            await done(member.kind === 'excuse' ? 'Excused.' : 'Feedback reopened.');
+          } catch (e) {
+            toast.error(errorMessage(e));
+          }
+        }}
+      />
       <Dialog open={dialog === 'reschedule'} onOpenChange={(o) => !o && close()}>
         {dialog === 'reschedule' && (
           <RescheduleDialog
