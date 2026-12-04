@@ -27,11 +27,35 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
         ...over,
       }),
     );
-  const events = (key) =>
-    prisma.outboxEvent.findMany({
-      where: { eventKey: key, id: { gt: lastOutbox } },
-      orderBy: { id: 'asc' },
-    });
+  // Other test files create reminders in the same database at the same time, so everything is judged for this user only.
+  const events = async (key) =>
+    (
+      await prisma.outboxEvent.findMany({
+        where: { eventKey: key, id: { gt: lastOutbox } },
+        orderBy: { id: 'asc' },
+      })
+    ).filter((e) => (e.payload.userId ?? e.payload.recipientUserId) === user.id);
+  /** Runs the digest and reports what it did for this user. */
+  const digest = async () => {
+    const before = (await prisma.outboxEvent.aggregate({ _max: { id: true } }))._max.id ?? 0n;
+    const result = await service.digest();
+    if (result.skipped) return result;
+    const mine = (key) =>
+      prisma.outboxEvent
+        .findMany({ where: { eventKey: key, id: { gt: before } } })
+        .then((rows) =>
+          rows.filter((e) => (e.payload.userId ?? e.payload.recipientUserId) === user.id),
+        );
+    const [digests, escalations] = await Promise.all([
+      mine('reminder.digest'),
+      mine('reminder.escalated'),
+    ]);
+    return {
+      items: digests.reduce((n, d) => n + d.payload.items.length, 0),
+      digests: digests.length,
+      escalated: escalations.length,
+    };
+  };
 
   beforeEach(async () => {
     user = await createUser(prisma, 'rm-user@example.test');
@@ -48,11 +72,10 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
     clock.freeze(at('06'));
     for (const n of ['a', 'b', 'c', 'd']) await open(n);
     clock.freeze(at('07'));
-    const result = await service.digest();
-    expect(result).toMatchObject({ users: 1, items: 4, escalated: 0 });
-    const [digest] = await events('reminder.digest');
-    expect(digest.payload.items).toHaveLength(4);
-    expect(digest.payload.userId).toBe(user.id);
+    expect(await digest()).toMatchObject({ digests: 1, items: 4, escalated: 0 });
+    const [sent] = await events('reminder.digest');
+    expect(sent.payload.items).toHaveLength(4);
+    expect(sent.payload.userId).toBe(user.id);
     const rows = await prisma.reminder.findMany({
       where: { recipientUserId: user.id, status: 'ACTIVE' },
     });
@@ -62,17 +85,17 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
   it('a reminder created today waits for the next working day', async () => {
     clock.freeze(at('07'));
     await open('today');
-    expect((await service.digest()).items).toBe(0);
+    expect((await digest()).items).toBe(0);
     clock.freeze(at('08'));
-    expect((await service.digest()).items).toBe(1);
+    expect((await digest()).items).toBe(1);
   });
 
   it('RM-02: running the digest twice on one day sends nothing the second time', async () => {
     clock.freeze(at('06'));
     await open('a');
     clock.freeze(at('07'));
-    expect((await service.digest()).items).toBe(1);
-    expect((await service.digest()).items).toBe(0);
+    expect((await digest()).items).toBe(1);
+    expect((await digest()).items).toBe(0);
     expect(await events('reminder.digest')).toHaveLength(1);
   });
 
@@ -80,9 +103,9 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
     clock.freeze(at('06'));
     await open('a');
     clock.freeze(at('11')); // Friday
-    expect(await service.digest()).toEqual({ skipped: 'non-working day' });
+    expect(await digest()).toEqual({ skipped: 'non-working day' });
     clock.freeze(at('16')); // Victory Day
-    expect(await service.digest()).toEqual({ skipped: 'non-working day' });
+    expect(await digest()).toEqual({ skipped: 'non-working day' });
     expect(await events('reminder.digest')).toHaveLength(0);
   });
 
@@ -91,12 +114,12 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
     await open('esc');
     for (const day of ['07', '08']) {
       clock.freeze(at(day));
-      expect((await service.digest()).escalated).toBe(0);
+      expect((await digest()).escalated).toBe(0);
     }
     clock.freeze(at('09'));
-    expect((await service.digest()).escalated).toBe(1);
+    expect((await digest()).escalated).toBe(1);
     clock.freeze(at('10'));
-    expect((await service.digest()).escalated).toBe(0);
+    expect((await digest()).escalated).toBe(0);
     const esc = await events('reminder.escalated');
     expect(esc).toHaveLength(1);
     expect(esc[0].payload).toMatchObject({
@@ -111,7 +134,7 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
     await open('never', { escalateAfter: null });
     for (const day of ['07', '08', '09', '10']) {
       clock.freeze(at(day));
-      await service.digest();
+      await digest();
     }
     expect(await events('reminder.escalated')).toHaveLength(0);
   });
