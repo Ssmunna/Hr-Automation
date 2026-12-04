@@ -87,15 +87,13 @@ describe('DynamicForm', () => {
   });
 
   it('maps server validation details back onto the fields', async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(400, {
-          code: 'VALIDATION_FAILED',
-          message: 'Some answers are invalid',
-          details: [{ path: 'answers.email', message: 'You already applied with this email' }],
-        }),
-      );
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError(400, {
+        code: 'VALIDATION_FAILED',
+        message: 'Some answers are invalid',
+        details: [{ path: 'answers.email', message: 'You already applied with this email' }],
+      }),
+    );
     const user = userEvent.setup();
     render(
       <DynamicForm
