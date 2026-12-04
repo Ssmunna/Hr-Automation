@@ -11,6 +11,8 @@ import { UserDetailPage } from '@/features/admin/UserDetailPage';
 import { RolesPage } from '@/features/admin/RolesPage';
 import { DepartmentsPage } from '@/features/admin/DepartmentsPage';
 import { LocationsPage } from '@/features/admin/LocationsPage';
+import { SettingsPage } from '@/features/admin/SettingsPage';
+import { HolidaysPage } from '@/features/admin/HolidaysPage';
 import { DelegationsPage } from '@/features/admin/DelegationsPage';
 
 /** Route tree (design doc §5). Each delivery card adds its routes here; page files stay in features/<x>/. */
@@ -50,6 +52,8 @@ function adminRoutes() {
     { path: 'admin/roles', element: <RolesPage /> },
     { path: 'admin/departments', element: <DepartmentsPage /> },
     { path: 'admin/locations', element: <LocationsPage /> },
+    { path: 'admin/settings', element: <SettingsPage /> },
+    { path: 'admin/holidays', element: <HolidaysPage /> },
     { path: 'me/delegations', element: <DelegationsPage /> },
   ];
 }

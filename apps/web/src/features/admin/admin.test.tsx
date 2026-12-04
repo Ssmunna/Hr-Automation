@@ -204,3 +204,93 @@ describe('helpers', () => {
     expect(relativeTime('2026-12-03T09:55:00Z', now)).toBe('5 min ago');
   });
 });
+
+describe('settings and holidays screens', () => {
+  const settingsList = {
+    body: {
+      data: [
+        {
+          key: 'reminders.digest_time',
+          group: 'Notifications',
+          label: 'Daily reminder email at',
+          type: 'time',
+          hint: 'Sent on working days only',
+          value: '10:00',
+          default: '10:00',
+          isDefault: true,
+        },
+        {
+          key: 'hiring.rejection_delay',
+          group: 'Hiring',
+          label: 'Rejection email delay (minutes)',
+          type: 'range',
+          value: { minMinutes: 1200, maxMinutes: 2880 },
+          default: { minMinutes: 1200, maxMinutes: 2880 },
+          isDefault: true,
+        },
+        {
+          key: 'calendar.weekend_days',
+          group: 'General',
+          label: 'Weekend days',
+          type: 'weekdays',
+          value: [5, 6],
+          default: [5, 6],
+          isDefault: true,
+          screen: 'holidays',
+        },
+      ],
+    },
+  };
+
+  it('saves one changed setting; Save stays disabled until something changes; weekend lives on the holidays screen', async () => {
+    const calls = mockApi({
+      ...baseHandlers,
+      'GET /auth/me': { body: meBody({ permissions: ['setting.manage'] }) },
+      'GET /settings': settingsList,
+      'PATCH /settings/reminders.digest_time': { body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/settings');
+    const input = await screen.findByLabelText('Daily reminder email at');
+    const row = input.closest('div.flex.items-start') as HTMLElement;
+    const save = within(row).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(screen.getByText('(20 h – 48 h)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Weekend days')).not.toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, '09:30');
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ value: '09:30' }),
+    );
+  });
+
+  it('holidays: lists the year, adds one, shows the weekend toggles', async () => {
+    const year = new Date().getFullYear();
+    const calls = mockApi({
+      ...baseHandlers,
+      'GET /auth/me': { body: meBody({ permissions: ['holiday.manage', 'setting.manage'] }) },
+      'GET /settings': settingsList,
+      [`GET /holidays?year=${year}`]: {
+        body: { data: [{ date: `${year}-12-16`, name: 'Victory Day' }] },
+      },
+      'POST /holidays': { status: 201, body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/holidays');
+    expect(await screen.findByText('Victory Day')).toBeInTheDocument();
+    expect(screen.getByText(`16 Dec ${year}`)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Fri', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mon', pressed: false })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Date'), `${year}-03-26`);
+    await user.type(screen.getByLabelText('Name'), 'Independence Day');
+    await user.click(screen.getByRole('button', { name: 'Add holiday' }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/holidays')?.body).toEqual({
+        date: `${year}-03-26`,
+        name: 'Independence Day',
+      }),
+    );
+  });
+});

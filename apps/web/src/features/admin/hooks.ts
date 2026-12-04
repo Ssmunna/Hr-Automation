@@ -112,3 +112,26 @@ export const post = <T = unknown>(path: string, body?: unknown) => send<T>('POST
 export const patch = <T = unknown>(path: string, body?: unknown) => send<T>('PATCH', path, body);
 export const put = <T = unknown>(path: string, body?: unknown) => send<T>('PUT', path, body);
 export const del = (path: string) => api(path, { method: 'DELETE' });
+
+export interface SettingRow {
+  key: string;
+  group: string;
+  label: string;
+  type: 'text' | 'number' | 'time' | 'range' | 'quiet' | 'weekdays' | 'readonly';
+  hint?: string;
+  value: unknown;
+  default: unknown;
+  isDefault: boolean;
+  screen?: string;
+}
+export const useSettings = () =>
+  useQuery({ queryKey: qk.settings, queryFn: () => get<SettingRow[]>('/settings') });
+export interface HolidayRow {
+  date: string;
+  name: string;
+}
+export const useHolidays = (year: number) =>
+  useQuery({
+    queryKey: [...qk.holidays, year],
+    queryFn: () => get<HolidayRow[]>(`/holidays?year=${year}`),
+  });
