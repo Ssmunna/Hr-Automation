@@ -21,6 +21,8 @@ import { createNotificationsService } from './modules/notifications/notification
 import { createNotificationsAdmin } from './modules/notifications/notifications.admin.js';
 import { templatesRouter } from './modules/templates/templates.routes.js';
 import { createTemplatesService } from './modules/templates/templates.service.js';
+import { formsRouter } from './modules/forms/forms.routes.js';
+import { createFormsService } from './modules/forms/forms.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -38,6 +40,7 @@ export function buildRoutes(deps) {
   router.use(remindersRouter(createRemindersService(deps)));
   router.use(notificationsRouter(createNotificationsService(deps), createNotificationsAdmin(deps)));
   router.use(templatesRouter(createTemplatesService(deps)));
+  router.use(formsRouter(createFormsService(deps)));
   if (deps.queues) router.use('/admin/queues', ...bullBoardRouter(deps.queues));
   router.use(filesRouter(createFilesService({ ...deps, secret: deps.env.SESSION_SECRET })));
   return router;

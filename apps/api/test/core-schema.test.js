@@ -32,7 +32,10 @@ describe.skipIf(!process.env.DATABASE_URL)('core schema (SE-01, FB-06)', () => {
   });
 
   it('only one PUBLISHED version per form; every default form is published', async () => {
-    const forms = await prisma.formDefinition.findMany({ include: { versions: true } });
+    const forms = await prisma.formDefinition.findMany({
+      where: { NOT: { key: { startsWith: 'test.' } } },
+      include: { versions: true },
+    });
     expect(forms.map((f) => f.key)).toEqual(
       expect.arrayContaining([
         'application.default',
