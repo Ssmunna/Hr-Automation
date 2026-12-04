@@ -58,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Settings', to: '/app/admin/settings', any: ['setting.manage'] },
       { label: 'Holidays & weekend', to: '/app/admin/holidays', any: ['holiday.manage'] },
+      { label: 'Forms', to: '/app/admin/forms', any: ['form.manage'] },
     ],
   },
   {

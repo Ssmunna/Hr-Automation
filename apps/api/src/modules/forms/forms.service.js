@@ -308,6 +308,11 @@ export function createFormsService({ prisma }) {
           where: { formId: v.formId, status: 'PUBLISHED' },
         });
         const diff = diffSnapshots(published?.snapshot ?? null, snapshot);
+        if (published?.snapshotHash === hashOf(snapshot))
+          throw new AppError(
+            'INVALID_STATE',
+            'Nothing to publish: the draft is the same as the published form',
+          );
         if (published)
           await tx.formVersion.update({
             where: { id: published.id },

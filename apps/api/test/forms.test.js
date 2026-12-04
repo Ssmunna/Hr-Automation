@@ -129,6 +129,19 @@ describe.skipIf(!hasDb)('form engine (FB-05 … FB-11)', () => {
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
+  it('publishing a draft that equals the published form is refused ("nothing to publish")', async () => {
+    const { formId, draftId } = await formWith([text('a_field', { required: true })]);
+    expect((await publish(draftId)).status).toBe(200);
+    const again = await api.post(`/forms/${formId}/draft`);
+    const same = await publish(again.body.data.id, 'no real change');
+    expect(same.status).toBe(409);
+    expect(same.body.error.code).toBe('INVALID_STATE');
+    expect(same.body.error.message).toMatch(/Nothing to publish/);
+    // after a real change it goes through
+    await api.post(`/form-versions/${again.body.data.id}/fields`, text('another_field'));
+    expect((await publish(again.body.data.id, 'added a field')).status).toBe(200);
+  });
+
   it('FB-06: a published version cannot be edited through the API or SQL', async () => {
     const { draftId } = await formWith([text('fld_a')]);
     await publish(draftId);
