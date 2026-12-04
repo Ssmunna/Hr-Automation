@@ -42,6 +42,7 @@ describe.skipIf(!process.env.REDIS_URL)('BullMQ wiring (real Redis)', () => {
   it('registry covers every queue name used by the schedules', () => {
     const map = collectProcessors({ prisma: {}, queues: {} });
     expect([...map.keys()].sort()).toEqual([
+      'documents',
       'maintenance',
       'notifications',
       'outbox',

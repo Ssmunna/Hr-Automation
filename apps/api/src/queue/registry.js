@@ -8,6 +8,7 @@ import { maintenanceJobs } from '../modules/maintenance/maintenance.jobs.js';
 
 /** Every module's processors, keyed by queue then job name. Later modules add their factory here. */
 const FACTORIES = [
+  applicationsJobs,
   circularsJobs,
   outboxJobs,
   notificationsJobs,

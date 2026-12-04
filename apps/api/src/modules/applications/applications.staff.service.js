@@ -572,7 +572,8 @@ export function createApplicationsStaffService(deps) {
           [...labels.keys()].map((k) => [`a.${k}`, a.submission.answers[k] ?? '']),
         ),
       }));
-      const csv = `﻿${toCsvWithKeys(columns, rows)}`;
+      // A byte-order mark makes Excel open the file as UTF-8 (Bangla names stay readable).
+      const csv = `${String.fromCharCode(0xfeff)}${toCsvWithKeys(columns, rows)}`;
       const buffer = Buffer.from(csv, 'utf8');
       const key = `exports/${exportId}-${userId}.csv`;
       // A retried job finds its file and does not build or announce it twice.
