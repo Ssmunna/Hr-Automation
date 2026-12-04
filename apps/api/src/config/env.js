@@ -12,6 +12,18 @@ const schema = z.object({
   MINIO_ACCESS_KEY: z.string().min(1),
   MINIO_SECRET_KEY: z.string().min(1),
   MINIO_BUCKET: z.string().min(3).max(63),
+  // Outgoing channels. Without Gmail credentials the console transport only logs the message.
+  MAIL_TRANSPORT: z.enum(['gmail', 'console']).default('console'),
+  MAIL_REDIRECT_TO: z.email().optional(), // staging: every email goes to this one inbox
+  GMAIL_SENDER: z.email().optional(),
+  GOOGLE_SA_JSON_PATH: z.string().optional(),
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_ID: z.string().optional(),
+  WHATSAPP_DRY_RUN: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
 });
 

@@ -2,6 +2,7 @@ import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
+import { createChannels } from './modules/notifications/channels/index.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues } from './queue/queues.js';
 import { buildApp } from './app.js';
@@ -11,6 +12,7 @@ const logger = createLogger({ level: env.LOG_LEVEL });
 const app = buildApp({
   env,
   logger,
+  channels: createChannels(env, logger),
   prisma: createPrisma(),
   queues: createQueues(bullConnection(env.REDIS_URL)),
   redis: createRedis(env.REDIS_URL),

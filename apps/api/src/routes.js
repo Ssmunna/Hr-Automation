@@ -16,6 +16,11 @@ import { createSchedulerService } from './modules/scheduler/scheduler.service.js
 import { remindersRouter } from './modules/reminders/reminders.routes.js';
 import { createRemindersService } from './modules/reminders/reminders.service.js';
 import { bullBoardRouter } from './modules/admin/bullBoard.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
+import { createNotificationsService } from './modules/notifications/notifications.service.js';
+import { createNotificationsAdmin } from './modules/notifications/notifications.admin.js';
+import { templatesRouter } from './modules/templates/templates.routes.js';
+import { createTemplatesService } from './modules/templates/templates.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -31,6 +36,8 @@ export function buildRoutes(deps) {
   router.use(delegationsRouter(createDelegationsService(deps)));
   router.use(schedulerRouter(createSchedulerService(deps)));
   router.use(remindersRouter(createRemindersService(deps)));
+  router.use(notificationsRouter(createNotificationsService(deps), createNotificationsAdmin(deps)));
+  router.use(templatesRouter(createTemplatesService(deps)));
   if (deps.queues) router.use('/admin/queues', ...bullBoardRouter(deps.queues));
   router.use(filesRouter(createFilesService({ ...deps, secret: deps.env.SESSION_SECRET })));
   return router;

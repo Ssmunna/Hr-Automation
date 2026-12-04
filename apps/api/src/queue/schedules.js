@@ -14,6 +14,11 @@ export async function upsertSchedules({ queues, prisma }) {
     { every: 5 * 60 * 1000 },
     { name: 'reconcile' },
   );
+  await q('notifications').upsertJobScheduler(
+    'notifications-reconcile',
+    { every: 5 * 60 * 1000 },
+    { name: 'reconcile' },
+  );
   // Fires every day; the job itself skips weekend days and holidays, so those settings need no reschedule.
   await q('reminders').upsertJobScheduler(
     'reminders-digest',

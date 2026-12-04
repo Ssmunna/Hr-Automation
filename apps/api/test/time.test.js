@@ -45,3 +45,53 @@ describe('calendar helpers', () => {
     expect(previousWorkingDay('2026-12-12', rules(['2026-12-10']))).toBe('2026-12-09');
   });
 });
+
+import { applyQuietHours, inQuietHours, pickRunAt } from '../src/lib/time.js';
+
+describe('quiet hours and random windows (NT-04, NT-05)', () => {
+  const quiet = { from: '21:00', to: '09:00' };
+  const dhaka = (s) => new Date(`${s}+06:00`);
+
+  it('knows the quiet window, which spans midnight', () => {
+    expect(inQuietHours(dhaka('2026-12-07T21:00:00'), quiet)).toBe(true);
+    expect(inQuietHours(dhaka('2026-12-07T08:59:00'), quiet)).toBe(true);
+    expect(inQuietHours(dhaka('2026-12-07T09:00:00'), quiet)).toBe(false);
+    expect(inQuietHours(dhaka('2026-12-07T20:59:00'), quiet)).toBe(false);
+  });
+
+  it('NT-04: a 600-minute delay from 14:00 lands at 00:00 and moves to 09:00 next day', () => {
+    const sendAt = new Date(dhaka('2026-12-07T14:00:00').getTime() + 600 * 60000);
+    expect(sendAt.toISOString()).toBe(dhaka('2026-12-08T00:00:00').toISOString());
+    expect(applyQuietHours(sendAt, quiet).toISOString()).toBe(
+      dhaka('2026-12-08T09:00:00').toISOString(),
+    );
+  });
+
+  it('an evening time moves to next morning; a daytime time stays', () => {
+    expect(applyQuietHours(dhaka('2026-12-07T22:30:00'), quiet).toISOString()).toBe(
+      dhaka('2026-12-08T09:00:00').toISOString(),
+    );
+    const noon = dhaka('2026-12-07T12:00:00');
+    expect(applyQuietHours(noon, quiet)).toBe(noon);
+  });
+
+  it('NT-05: 10,000 picks from a 20–48 h window are inside the window and never in quiet hours', () => {
+    const event = dhaka('2026-12-07T23:17:00');
+    const lo = event.getTime() + 1200 * 60000;
+    const hi = event.getTime() + 2880 * 60000;
+    for (let i = 0; i < 10_000; i++) {
+      const t = pickRunAt(event, 1200, 2880, quiet);
+      expect(t.getTime()).toBeGreaterThanOrEqual(lo);
+      expect(t.getTime()).toBeLessThanOrEqual(hi);
+      expect(inQuietHours(t, quiet)).toBe(false);
+    }
+  });
+
+  it('picks are spread over the allowed minutes, not stuck on one', () => {
+    const event = dhaka('2026-12-07T10:00:00');
+    const seen = new Set(
+      Array.from({ length: 200 }, () => pickRunAt(event, 1200, 2880, quiet).getTime()),
+    );
+    expect(seen.size).toBeGreaterThan(50);
+  });
+});

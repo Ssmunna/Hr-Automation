@@ -3,6 +3,7 @@ import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
+import { createChannels } from './modules/notifications/channels/index.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues, QUEUES } from './queue/queues.js';
 import { collectProcessors } from './queue/registry.js';
@@ -17,6 +18,7 @@ const deps = {
   logger,
   prisma,
   queues,
+  channels: createChannels(env, logger),
   redis: createRedis(env.REDIS_URL),
   storage: createStorage({
     endpoint: env.MINIO_ENDPOINT,

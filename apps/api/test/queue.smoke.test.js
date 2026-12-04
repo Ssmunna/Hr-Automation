@@ -43,6 +43,7 @@ describe.skipIf(!process.env.REDIS_URL)('BullMQ wiring (real Redis)', () => {
     const map = collectProcessors({ prisma: {}, queues: {} });
     expect([...map.keys()].sort()).toEqual([
       'maintenance',
+      'notifications',
       'outbox',
       'reminders',
       'scheduled-actions',

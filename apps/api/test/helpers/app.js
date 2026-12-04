@@ -45,7 +45,11 @@ export function fakeRedis() {
     },
     expire: async () => 1,
     get: async (k) => (data.has(k) ? String(data.get(k)) : null),
-    set: async (k, v) => void data.set(k, v),
+    set: async (k, v, ...opts) => {
+      if (opts.includes('NX') && data.has(k)) return null;
+      data.set(k, v);
+      return 'OK';
+    },
     del: async (k) => data.delete(k),
     flushall: async () => data.clear(),
   };

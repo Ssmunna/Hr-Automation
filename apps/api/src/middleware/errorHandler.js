@@ -2,7 +2,6 @@ import { AppError } from '../lib/errors.js';
 
 export function errorHandler(logger) {
   // Express identifies error handlers by their four arguments.
-  // eslint-disable-next-line no-unused-vars
   return (err, req, res, _next) => {
     let appError = err;
     if (!(err instanceof AppError)) {

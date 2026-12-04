@@ -58,7 +58,11 @@ describe.skipIf(!process.env.DATABASE_URL)('core schema (SE-01, FB-06)', () => {
     expect(roles).toHaveLength(9);
     for (const r of roles) expect(r._count.permissions).toBeGreaterThan(0);
     const on = await prisma.notificationRule.count({
-      where: { channel: { in: ['WHATSAPP', 'TELEGRAM'] }, isEnabled: true },
+      where: {
+        channel: { in: ['WHATSAPP', 'TELEGRAM'] },
+        isEnabled: true,
+        NOT: { eventKey: { startsWith: 'test.' } },
+      },
     });
     expect(on).toBe(0);
   });

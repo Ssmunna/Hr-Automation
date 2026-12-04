@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 // Every "now" in the app goes through here so tests can freeze and advance time.
 let offsetMs = 0;
 let frozen = null;
@@ -51,4 +52,55 @@ export function previousWorkingDay(isoDate, rules) {
 export function monthlySendDate(year, month, day, rules) {
   const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return previousWorkingDay(iso, rules);
+}
+
+// ---- Quiet hours and randomised send windows --------------------------------------------------
+
+const minutesOfDay = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+const localMinutes = (instant) =>
+  Math.floor(((instant.getTime() + DHAKA_OFFSET_MS) % DAY_MS) / 60000);
+
+/** quiet: { from: '21:00', to: '09:00' } (may span midnight), in Dhaka time. */
+export function inQuietHours(instant, quiet) {
+  const m = localMinutes(instant);
+  const from = minutesOfDay(quiet.from);
+  const to = minutesOfDay(quiet.to);
+  return from > to ? m >= from || m < to : m >= from && m < to;
+}
+
+/** Inside the quiet window → the next time it ends (e.g. 09:00 Dhaka). Otherwise unchanged. */
+export function applyQuietHours(instant, quiet) {
+  if (!inQuietHours(instant, quiet)) return instant;
+  const today = dhakaDate(instant);
+  const to = minutesOfDay(quiet.to);
+  const endsToday = localMinutes(instant) < to;
+  const day = endsToday ? today : addDays(today, 1);
+  const hh = String(Math.floor(to / 60)).padStart(2, '0');
+  const mm = String(to % 60).padStart(2, '0');
+  return new Date(`${day}T${hh}:${mm}:00+06:00`);
+}
+
+/**
+ * A random minute inside [min, max] minutes after eventTime that is outside quiet hours
+ * (e.g. rejection emails: 20–48 h and never at night). `rand(n)` returns an integer in [0, n).
+ */
+export function pickRunAt(eventTime, minMinutes, maxMinutes, quiet, rand = (n) => randomInt(n)) {
+  const from = quiet ? minutesOfDay(quiet.from) : 0;
+  const to = quiet ? minutesOfDay(quiet.to) : 0;
+  const isQuiet = (m) => (quiet ? (from > to ? m >= from || m < to : m >= from && m < to) : false);
+  const base = eventTime.getTime() + DHAKA_OFFSET_MS;
+  const minuteOf = (k) => Math.floor(((base + k * 60000) % DAY_MS) / 60000);
+  let count = 0;
+  for (let k = minMinutes; k <= maxMinutes; k += 1) if (!isQuiet(minuteOf(k))) count += 1;
+  if (count === 0)
+    return applyQuietHours(new Date(eventTime.getTime() + minMinutes * 60000), quiet);
+  let target = rand(count);
+  for (let k = minMinutes; k <= maxMinutes; k += 1) {
+    if (isQuiet(minuteOf(k))) continue;
+    if (target === 0) return new Date(eventTime.getTime() + k * 60000);
+    target -= 1;
+  }
 }
