@@ -2,8 +2,9 @@
 export function audit(tx, ctx, { action, entityType, entityId, before, after, reason }) {
   return tx.auditLog.create({
     data: {
-      actorType: ctx?.userId ? 'USER' : 'SYSTEM',
+      actorType: ctx?.userId ? 'USER' : ctx?.candidateId ? 'CANDIDATE' : 'SYSTEM',
       actorUserId: ctx?.userId ?? null,
+      actorCandidateId: ctx?.candidateId ?? null,
       onBehalfOfUserId: ctx?.onBehalfOfUserId ?? null,
       action,
       entityType,

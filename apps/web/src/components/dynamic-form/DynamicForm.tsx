@@ -13,16 +13,27 @@ import type { FormSnapshot, SnapshotField } from './types';
 
 type Answers = Record<string, unknown>;
 
+const plainLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, '');
+/** "Required" reads better as a sentence on candidate pages. */
+const friendly = (field: SnapshotField, message: string) =>
+  message !== 'Required'
+    ? message
+    : field.type === 'FILE' || field.type === 'IMAGE'
+      ? `Upload your ${plainLabel(field.label)}.`
+      : `${plainLabel(field.label)} is required.`;
+
 /** Upload one file; the API returns its id. Public pages pass their own uploader (token based). */
 export type Uploader = (file: File) => Promise<{ id: string; name: string }>;
 
 function FileInput({
+  id,
   field,
   value,
   onChange,
   upload,
   error,
 }: {
+  id: string;
   field: SnapshotField;
   value: string[] | undefined;
   onChange: (v: string[] | undefined) => void;
@@ -51,7 +62,7 @@ function FileInput({
         <input
           type="file"
           className="sr-only"
-          aria-label={field.label}
+          id={id}
           accept={field.config.accept?.join(',')}
           multiple={max > 1}
           disabled={busy || !upload}
@@ -204,6 +215,7 @@ function Control({
     case 'IMAGE':
       return (
         <FileInput
+          id={id}
           field={field}
           value={value as string[] | undefined}
           onChange={onChange}
@@ -272,6 +284,9 @@ export function DynamicForm({
   submitLabel = 'Submit',
   upload,
   disabled,
+  cards,
+  errorSummary,
+  hideSubmit,
 }: {
   snapshot: FormSnapshot;
   defaultValues?: Answers;
@@ -279,6 +294,11 @@ export function DynamicForm({
   submitLabel?: string;
   upload?: Uploader;
   disabled?: boolean;
+  /** Group the fields into one card per section (candidate pages) and mark required fields with * instead of marking optional ones. */
+  cards?: boolean;
+  /** After a failed submit, list every problem at the top ("Please fix 3 things before you send"). */
+  errorSummary?: boolean;
+  hideSubmit?: boolean;
 }) {
   const schema = useMemo(() => compileForm(snapshot), [snapshot]);
   const form = useForm<FieldValues>({
@@ -303,63 +323,117 @@ export function DynamicForm({
     }
   });
 
+  const problems =
+    errorSummary && form.formState.isSubmitted
+      ? snapshot.fields
+          .filter((f) => f.type !== 'SECTION' && form.formState.errors[f.key]?.message)
+          .map((f) => ({
+            key: f.key,
+            text: friendly(f, String(form.formState.errors[f.key]?.message)),
+          }))
+      : [];
+
+  type Block = { key: string; title?: string; text?: string; nodes: React.ReactNode[] };
+  const blocks: Block[] = [{ key: 'start', nodes: [] }];
+  for (const field of snapshot.fields) {
+    if (!isVisible(field.config.showIf, values)) continue;
+    if (field.type === 'SECTION') {
+      blocks.push({ key: field.key, title: field.label, text: field.config.text, nodes: [] });
+      continue;
+    }
+    const rawError = form.formState.errors[field.key]?.message as string | undefined;
+    const error = rawError && cards ? friendly(field, rawError) : rawError;
+    const optional =
+      field.required || field.type === 'CHECKBOX' ? field.label : `${field.label} (optional)`;
+    const label = cards ? (field.required ? `${field.label} *` : field.label) : optional;
+    const register = () =>
+      form.register(
+        field.key,
+        field.type === 'NUMBER'
+          ? { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) }
+          : { setValueAs: (v) => (v === '' ? undefined : v) },
+      );
+    blocks.at(-1)!.nodes.push(
+      <Field
+        key={field.key}
+        inject={false}
+        htmlFor={`f-${field.key}`}
+        label={field.type === 'CHECKBOX' ? '' : label}
+        hint={field.type === 'CHECKBOX' ? undefined : (field.config.help as string | undefined)}
+        error={error}
+      >
+        <Controller
+          name={field.key}
+          control={form.control}
+          render={({ field: f }) => (
+            <Control
+              id={`f-${field.key}`}
+              field={field}
+              value={f.value}
+              onChange={f.onChange}
+              register={register}
+              upload={upload}
+              error={error}
+            />
+          )}
+        />
+      </Field>,
+    );
+  }
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      {snapshot.fields.map((field) => {
-        if (!isVisible(field.config.showIf, values)) return null;
-        if (field.type === 'SECTION') {
-          return (
-            <div key={field.key} className="border-t border-border pt-4 first:border-0 first:pt-0">
-              <h2 className="text-lead font-semibold">{field.label}</h2>
-              {field.config.text && (
-                <p className="text-body text-muted-foreground">{field.config.text}</p>
-              )}
-            </div>
-          );
-        }
-        const error = form.formState.errors[field.key]?.message as string | undefined;
-        const label =
-          field.required || field.type === 'CHECKBOX' ? field.label : `${field.label} (optional)`;
-        const register = () =>
-          form.register(
-            field.key,
-            field.type === 'NUMBER'
-              ? { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) }
-              : { setValueAs: (v) => (v === '' ? undefined : v) },
-          );
-        return (
-          <Field
-            key={field.key}
-            inject={false}
-            htmlFor={`f-${field.key}`}
-            label={field.type === 'CHECKBOX' ? '' : label}
-            hint={field.type === 'CHECKBOX' ? undefined : (field.config.help as string | undefined)}
-            error={error}
+      {problems.length > 0 && (
+        <Banner
+          kind="red"
+          title={`Please fix ${problems.length} thing${problems.length === 1 ? '' : 's'} before you send`}
+        >
+          <ul className="mt-1 list-disc pl-5">
+            {problems.map((p) => (
+              <li key={p.key}>{p.text}</li>
+            ))}
+          </ul>
+        </Banner>
+      )}
+      {blocks.map((b) => {
+        const heading = b.title && (
+          <>
+            <h2 className={cards ? 'text-lead font-semibold' : 'text-lead font-semibold'}>
+              {b.title}
+            </h2>
+            {b.text && <p className="text-body text-muted-foreground">{b.text}</p>}
+          </>
+        );
+        if (!b.nodes.length && !b.title) return null;
+        return cards ? (
+          <section
+            key={b.key}
+            className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
           >
-            <Controller
-              name={field.key}
-              control={form.control}
-              render={({ field: f }) => (
-                <Control
-                  id={`f-${field.key}`}
-                  field={field}
-                  value={f.value}
-                  onChange={f.onChange}
-                  register={register}
-                  upload={upload}
-                  error={error}
-                />
-              )}
-            />
-          </Field>
+            {heading}
+            {b.nodes}
+          </section>
+        ) : (
+          <div key={b.key} className="flex flex-col gap-4">
+            {b.title && (
+              <div className="border-t border-border pt-4 first:border-0 first:pt-0">{heading}</div>
+            )}
+            {b.nodes}
+          </div>
         );
       })}
       {form.formState.errors.root && (
         <Banner kind="red">{form.formState.errors.root.message}</Banner>
       )}
-      <Button type="submit" disabled={disabled || form.formState.isSubmitting}>
-        {submitLabel}
-      </Button>
+      {!hideSubmit && (
+        <Button
+          type="submit"
+          size={cards ? 'mobile' : 'default'}
+          disabled={disabled || form.formState.isSubmitting}
+        >
+          {submitLabel}
+        </Button>
+      )}
     </form>
   );
 }

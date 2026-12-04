@@ -12,13 +12,14 @@ const TTL_MS = {
 /** Creates a single-use token; only the sha256 is stored. Returns the raw value for the link. */
 export async function issueToken(
   tx,
-  { purpose, subjectType, subjectId, ttlMs = TTL_MS[purpose], maxUses = 1 },
+  { purpose, subjectType, subjectId, ttlMs = TTL_MS[purpose], maxUses = 1, revokeOld = true },
 ) {
-  // A new invite or reset replaces the previous live one.
-  await tx.actionToken.updateMany({
-    where: { purpose, subjectType, subjectId, usedAt: null, revokedAt: null },
-    data: { revokedAt: clock.now() },
-  });
+  // A new invite or reset replaces the previous live one (unless the caller keeps old links alive, like status links).
+  if (revokeOld)
+    await tx.actionToken.updateMany({
+      where: { purpose, subjectType, subjectId, usedAt: null, revokedAt: null },
+      data: { revokedAt: clock.now() },
+    });
   const raw = newSecret();
   await tx.actionToken.create({
     data: {

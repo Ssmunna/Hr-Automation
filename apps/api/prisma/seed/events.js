@@ -17,6 +17,12 @@ const rows = [
   ['circular.returned', 'Circular returned', 'RECRUITMENT', 'USER:EA'],
   ['lead.received', 'Lead received', 'RECRUITMENT', 'CANDIDATE:E'],
   ['application.received', 'Application received', 'RECRUITMENT', 'CANDIDATE:EW'],
+  [
+    'application.status_link_resent',
+    'Application status link resent',
+    'RECRUITMENT',
+    'CANDIDATE:E',
+  ],
   ['sorting.requested', 'CV sorting requested', 'RECRUITMENT', 'ASSIGNED_SORTERS:EAT'],
   ['shortlist.submitted', 'Shortlist submitted', 'RECRUITMENT', 'HR:EAT', 'CEO:EAT'],
   ['interview.invited', 'Interview invitation', 'INTERVIEW', 'CANDIDATE:EW'],

@@ -1,7 +1,7 @@
 export interface ApiErrorBody {
   code: string;
   message: string;
-  details?: { path: string; message: string }[];
+  details?: { path: string; message: string; reason?: string }[];
   requestId?: string;
 }
 
@@ -65,3 +65,25 @@ export const send = async <T = unknown>(method: string, path: string, body?: unk
   (await api<{ data: T }>(path, { method, body })).data;
 
 export const newIdempotencyKey = () => crypto.randomUUID();
+
+/** Candidate upload: multipart with the upload session token. Resolves with the new file's id and name. */
+export async function uploadPublicFile(
+  file: File,
+  uploadToken: string,
+): Promise<{ id: string; name: string }> {
+  const body = new FormData();
+  body.append('file', file);
+  const res = await fetch('/api/v1/public/files', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'saf-web', 'X-Upload-Token': uploadToken },
+    body,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      json?.error ?? { code: 'INTERNAL', message: 'Upload failed. Try again.' },
+    );
+  return { id: json.data.fileId, name: json.data.name };
+}

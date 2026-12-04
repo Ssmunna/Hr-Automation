@@ -5,7 +5,7 @@ import { ROLES } from './roles.js';
 import { SETTINGS } from './settings.js';
 import { HOLIDAYS } from './holidays.js';
 import { EVENTS } from './events.js';
-import { TEMPLATES, LAYOUT_EMAIL, SHARE_TEMPLATES } from './templates.js';
+import { TEMPLATES, LAYOUT_EMAIL, SHARE_TEMPLATES, WHATSAPP_TEMPLATES } from './templates.js';
 import { FORMS } from './forms.js';
 import { issueToken } from '../../src/lib/tokens.js';
 
@@ -111,6 +111,9 @@ async function seedTemplate(t, authorId) {
           subject: t.subject ?? null,
           bodyHtml: t.bodyHtml ?? null,
           bodyText: t.bodyText ?? null,
+          waTemplateName: t.waTemplateName ?? null,
+          waLanguage: t.waLanguage ?? null,
+          waParams: t.waParams ?? undefined,
           changeNote: 'Initial version',
           createdById: authorId,
           publishedAt: new Date(),
@@ -164,7 +167,8 @@ async function main() {
   await seedConfig();
   await seedNotifications();
   await seedTemplate(LAYOUT_EMAIL, admin.id);
-  for (const t of [...TEMPLATES, ...SHARE_TEMPLATES]) await seedTemplate(t, admin.id);
+  for (const t of [...TEMPLATES, ...SHARE_TEMPLATES, ...WHATSAPP_TEMPLATES])
+    await seedTemplate(t, admin.id);
   for (const f of FORMS) await seedForm(f, admin.id);
   console.log('seed done');
 }

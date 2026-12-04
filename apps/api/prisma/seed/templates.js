@@ -17,6 +17,16 @@ export const LAYOUT_EMAIL = {
 
 // Real wording for the events that already exist in code. Every {{path}} is checked against the event's variables on publish.
 const CONTENT = {
+  'application.received': {
+    subject: 'We received your application for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for applying for <b>{{circular.title}}</b> ({{department.name}}) at {{company.name}}. We received your application on {{formatDate appliedAt}}.</p><p>You can follow its progress, or fix a mistake until we start reviewing, on your status page:</p><p><a href="{{status.url}}">Open my status page</a></p><p>Please keep this email. The link is personal.</p>',
+    text: 'Dear {{candidate.firstName}}, we received your application for {{circular.title}} ({{department.name}}). Follow it here: {{status.url}}',
+  },
+  'application.status_link_resent': {
+    subject: 'Your application status link for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>You already applied for <b>{{circular.title}}</b>, so we did not create a second application. Here is your status page again:</p><p><a href="{{status.url}}">Open my status page</a></p>',
+    text: 'Dear {{candidate.firstName}}, you already applied for {{circular.title}}. Your status page: {{status.url}}',
+  },
   'circular.submitted': {
     subject: 'Circular waiting for approval: {{circular.title}}',
     html: '<p>{{submittedBy.name}} submitted <b>{{circular.title}}</b> ({{circular.code}}, {{department.name}}) for approval.</p><p><a href="{{actionUrl}}">Review the circular</a></p>',
@@ -106,6 +116,24 @@ export const SHARE_TEMPLATES = [
   bodyHtml: null,
   bodyText: text,
 }));
+
+// WhatsApp text lives at Meta; SAF stores the approved template name and the order of the variables (stays off until approval).
+export const WHATSAPP_TEMPLATES = [
+  {
+    key: 'application.received.whatsapp',
+    name: 'Application received (WHATSAPP)',
+    category: 'RECRUITMENT',
+    eventKey: 'application.received',
+    channel: 'WHATSAPP',
+    subject: null,
+    bodyHtml: null,
+    bodyText:
+      'Hi {{candidate.firstName}}, we received your application for {{circular.title}}. Status: {{status.url}}',
+    waTemplateName: 'saf_application_received',
+    waLanguage: 'en',
+    waParams: ['candidate.firstName', 'circular.title', 'status.url'],
+  },
+];
 
 export const TEMPLATES = EVENTS.flatMap((e) => {
   const channels = new Set(

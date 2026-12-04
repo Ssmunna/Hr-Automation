@@ -54,6 +54,28 @@ export const routes = [
         lazy: async () => ({ Component: (await import('@/features/public/JobsPage')).JobsPage }),
       },
       {
+        path: '/apply/:slug',
+        lazy: async () => ({ Component: (await import('@/features/public/ApplyPage')).ApplyPage }),
+      },
+      {
+        path: '/apply/:slug/done',
+        lazy: async () => ({
+          Component: (await import('@/features/public/ApplicationDonePage')).ApplicationDonePage,
+        }),
+      },
+      {
+        path: '/status/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/public/StatusPage')).StatusPage,
+        }),
+      },
+      {
+        path: '/status/:token/edit',
+        lazy: async () => ({
+          Component: (await import('@/features/public/EditApplicationPage')).EditApplicationPage,
+        }),
+      },
+      {
         path: '/jobs/:slug',
         lazy: async () => ({ Component: (await import('@/features/public/JobPage')).JobPage }),
       },

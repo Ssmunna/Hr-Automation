@@ -11,13 +11,14 @@ const ALLOWED_TYPES = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
   ['image/webp', 'webp'],
+  ['application/x-cfb', 'doc'], // legacy .doc (OLE container)
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
   ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
 ]);
 
 export function createFilesService({ prisma, storage, secret }) {
   return {
-    async upload(ctx, { buffer, originalName }) {
+    async upload(ctx, { buffer, originalName, tokenId }) {
       if (!buffer?.length) throw new AppError('VALIDATION_FAILED', 'Empty file');
       if (buffer.length > MAX_FILE_BYTES)
         throw new AppError('VALIDATION_FAILED', 'File is too large (max 20 MB)');
@@ -35,7 +36,8 @@ export function createFilesService({ prisma, storage, secret }) {
           mimeType: detected.mime,
           sizeBytes: buffer.length,
           sha256: createHash('sha256').update(buffer).digest('hex'),
-          uploadedByUserId: ctx.userId,
+          uploadedByUserId: ctx?.userId ?? null,
+          uploadedViaToken: tokenId ?? null,
         },
       });
     },

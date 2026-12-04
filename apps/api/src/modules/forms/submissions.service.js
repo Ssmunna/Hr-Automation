@@ -72,7 +72,8 @@ export function createSubmissionsService({ crypto }) {
       for (const file of files) {
         const mine =
           (owner?.userId && file.uploadedByUserId === owner.userId) ||
-          (owner?.tokenId && file.uploadedViaToken === owner.tokenId);
+          (owner?.tokenId && file.uploadedViaToken === owner.tokenId) ||
+          owner?.allowedFileIds?.includes(file.id);
         if (!mine)
           throw new AppError('VALIDATION_FAILED', 'A file does not belong to you', [
             { path: `answers.${f.key}`, message: 'Upload the file again' },

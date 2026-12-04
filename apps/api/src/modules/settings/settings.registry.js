@@ -64,6 +64,13 @@ export const SETTINGS_REGISTRY = {
       .refine((v) => v.maxMinutes >= v.minMinutes, 'Maximum cannot be below minimum'),
     { hint: 'A random time inside this window, outside quiet hours (default 20–48 hours)' },
   ),
+  'hiring.status_link_days': def(
+    'Hiring',
+    'Candidate status link valid for (days)',
+    'number',
+    int(7, 730),
+    { hint: 'The link in the application email' },
+  ),
   'hiring.interview_booking_reminder_minutes': def(
     'Hiring',
     'Booking reminder after (minutes)',

@@ -10,6 +10,7 @@ export const SETTINGS = {
   'reminders.digest_time': '10:00',
   'reminders.escalate_after': 3,
   'hiring.rejection_delay': { minMinutes: 1200, maxMinutes: 2880 },
+  'hiring.status_link_days': 180,
   'hiring.interview_booking_reminder_minutes': 2880,
   'offer.send_delay_minutes': 600,
   'offer.response_deadline_days': 3,

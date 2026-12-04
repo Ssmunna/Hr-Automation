@@ -9,6 +9,13 @@ const f = (key, label, type, o = {}) => ({
   systemKey: null,
   ...o,
 });
+// .doc files are detected as an OLE container (application/x-cfb), so both names are listed.
+const CV_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/x-cfb',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
 const yesNo = [
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
@@ -20,27 +27,55 @@ export const FORMS = [
     name: 'Application form',
     purpose: 'APPLICATION',
     fields: [
+      f('sec_personal', 'Personal information', 'SECTION'),
       f('full_name', 'Full name', 'TEXT', {
         required: true,
         systemKey: 'candidate.full_name',
-        config: { maxLength: 120 },
+        config: { maxLength: 160 },
       }),
       f('email', 'Email', 'EMAIL', { required: true, systemKey: 'candidate.email' }),
       f('phone', 'Phone', 'PHONE', {
         required: true,
         systemKey: 'candidate.phone',
-        config: { defaultCountry: 'BD' },
+        config: { defaultCountry: 'BD', placeholder: '+8801XXXXXXXXX' },
       }),
-      f('current_company', 'Current company', 'TEXT', { config: { maxLength: 120 } }),
+      f('father_name', "Father's name", 'TEXT', {
+        required: true,
+        systemKey: 'candidate.father_name',
+        config: { maxLength: 160 },
+      }),
+      f('address', 'Present address', 'TEXTAREA', {
+        required: true,
+        systemKey: 'candidate.address',
+        config: { maxLength: 500 },
+      }),
+      f('nid', 'National ID number', 'TEXT', {
+        required: true,
+        isSensitive: true,
+        systemKey: 'candidate.nid',
+        config: {
+          pattern: '^(\\d{10}|\\d{13}|\\d{17})$',
+          patternMessage: 'Enter 10, 13 or 17 digits',
+        },
+      }),
+      f('sec_salary', 'Expected salary', 'SECTION'),
+      f('expected_salary', 'Expected salary (BDT per month)', 'CURRENCY', {
+        required: true,
+        systemKey: 'application.expected_salary',
+        config: { min: 0 },
+      }),
+      f('sec_education', 'Education', 'SECTION'),
+      f('education', 'Highest degree, institute and year', 'TEXTAREA', {
+        required: true,
+        config: { maxLength: 2000 },
+      }),
+      f('sec_experience', 'Experience', 'SECTION'),
+      f('experience', 'Work experience', 'TEXTAREA', { config: { maxLength: 3000 } }),
       f('experience_years', 'Years of experience', 'NUMBER', {
         required: true,
         config: { min: 0, max: 50 },
       }),
-      f('expected_salary', 'Expected salary (BDT)', 'CURRENCY', {
-        required: true,
-        config: { min: 0 },
-      }),
-      f('can_join_immediately', 'Can you join immediately?', 'RADIO', {
+      f('can_join_immediately', 'Can you join within 30 days?', 'RADIO', {
         required: true,
         config: { options: yesNo },
       }),
@@ -52,13 +87,16 @@ export const FORMS = [
           showIf: { field: 'can_join_immediately', equals: 'no' },
         },
       }),
-      f('cv', 'CV (PDF)', 'FILE', {
+      f('sec_cv', 'Your CV', 'SECTION'),
+      f('cv', 'CV (PDF, DOC or DOCX, up to 20 MB)', 'FILE', {
         required: true,
-        systemKey: 'candidate.cv',
-        config: { accept: ['application/pdf'], maxSizeMb: 10, maxFiles: 1 },
+        systemKey: 'application.cv',
+        config: { accept: CV_TYPES, maxSizeMb: 20, maxFiles: 1 },
       }),
       f('portfolio_url', 'Portfolio or LinkedIn', 'URL'),
-      f('consent_whatsapp', 'I agree to receive updates on WhatsApp', 'CHECKBOX', {
+      f('sec_updates', 'Updates', 'SECTION'),
+      f('consent_whatsapp', 'Send me updates on WhatsApp', 'CHECKBOX', {
+        required: true,
         systemKey: 'candidate.whatsapp_consent',
       }),
     ],
