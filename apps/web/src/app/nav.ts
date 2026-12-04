@@ -37,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
         to: '/app/applications',
         any: ['application.view', 'application.sort'],
       },
+      { label: 'Interviews', to: '/app/interviews', any: ['interview.view'] },
       { label: 'My availability', to: '/app/availability', any: ['slot.manage_own'] },
     ],
   },
