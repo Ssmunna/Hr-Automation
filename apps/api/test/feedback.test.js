@@ -158,16 +158,6 @@ describe.skipIf(!hasDb)('Feedback and routing (FR-02 … FR-13)', () => {
   const getAs = (cookie, path) => request(app).get(`/api/v1${path}`).set('Cookie', cookie);
   const act = (cookie, path, body = {}) => post(app, `/api/v1${path}`, cookie).send(body);
 
-  /** a booked first interview owned by u.int, candidate booked through the public link */
-  async function booked(j, name = 'Rafi Ahmed') {
-    const inv = await invited(j, name);
-    const s = await slot(u.int);
-    expect((await bookReq(inv.token, s.id)).status).toBe(201);
-    const interview = await prisma.interview.findFirstOrThrow({
-      where: { applicationId: inv.a.id },
-    });
-    return { ...inv, slot: s, interview };
-  }
   const startInPast = (interview) =>
     prisma.interview.update({
       where: { id: interview.id },
