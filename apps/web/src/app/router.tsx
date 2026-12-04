@@ -19,6 +19,8 @@ import { ShortlistPage } from '@/features/shortlists/ShortlistPage';
 import { InterviewsPage } from '@/features/interviews/InterviewsPage';
 import { InterviewDetailPage } from '@/features/interviews/InterviewDetailPage';
 import { FeedbackPage } from '@/features/interviews/FeedbackPage';
+import { DecisionsPage } from '@/features/decisions/DecisionsPage';
+import { DecisionDetailPage } from '@/features/decisions/DecisionDetailPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
@@ -111,6 +113,8 @@ function adminRoutes() {
     { path: 'applications', element: <ApplicationsPage /> },
     { path: 'applications/:id', element: <ApplicationDetailPage /> },
     { path: 'downloads/:id', element: <DownloadPage /> },
+    { path: 'decisions', element: <DecisionsPage /> },
+    { path: 'decisions/:applicationId', element: <DecisionDetailPage /> },
     { path: 'interviews', element: <InterviewsPage /> },
     { path: 'interviews/:id', element: <InterviewDetailPage /> },
     { path: 'interviews/:id/feedback', element: <FeedbackPage /> },

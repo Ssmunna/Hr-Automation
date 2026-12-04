@@ -160,7 +160,7 @@ export function createFeedbackService(deps) {
           entityId: app.id,
           recipientUserId: userId,
           title: `Choose: ${app.candidate.fullName} (${circular.title}), reviewers were split`,
-          actionUrl: `/app/applications/${app.id}`,
+          actionUrl: `/app/decisions/${app.id}`,
         });
       await emit(
         tx,
@@ -171,7 +171,7 @@ export function createFeedbackService(deps) {
           circularTitle: circular.title,
           likes: given.filter((f) => f.verdict === 'LIKE').length,
           reviewers: expected.length,
-          actionUrl: `/app/applications/${app.id}`,
+          actionUrl: `/app/decisions/${app.id}`,
         },
       );
     } else {
