@@ -21,7 +21,7 @@ import {
   ReadOnlySubmission,
   type SubmissionItem,
 } from '@/components/dynamic-form/ReadOnlySubmission';
-import { RequirePermission } from '@/app/guards';
+import { Can, RequirePermission } from '@/app/guards';
 import { api, get, newIdempotencyKey } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDate, formatDateTime } from '@/lib/format';
@@ -195,6 +195,11 @@ function DetailContent() {
             {can('submit') && (
               <Button onClick={() => setDialog('submit')}>Submit for approval</Button>
             )}
+            <Can perm="shortlist.approve">
+              <Button variant="outline" asChild>
+                <Link to={`/app/circulars/${c.id}/shortlist`}>Shortlist</Link>
+              </Button>
+            </Can>
             {can('sort') && (
               <Button asChild>
                 <Link to={`/app/circulars/${c.id}/sort`}>Sort CVs</Link>

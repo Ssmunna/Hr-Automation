@@ -15,6 +15,7 @@ import { LocationsPage } from '@/features/admin/LocationsPage';
 import { SettingsPage } from '@/features/admin/SettingsPage';
 import { HolidaysPage } from '@/features/admin/HolidaysPage';
 import { AvailabilityPage } from '@/features/interviews/AvailabilityPage';
+import { ShortlistPage } from '@/features/shortlists/ShortlistPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
@@ -100,6 +101,7 @@ function adminRoutes() {
     { path: 'circulars/new', element: <CircularFormPage /> },
     { path: 'circulars/:id', element: <CircularDetailPage /> },
     { path: 'circulars/:id/edit', element: <CircularFormPage /> },
+    { path: 'circulars/:id/shortlist', element: <ShortlistPage /> },
     { path: 'circulars/:id/sort', element: <SortingPage /> },
     { path: 'admin/users', element: <UsersPage /> },
     { path: 'admin/users/:id', element: <UserDetailPage /> },
