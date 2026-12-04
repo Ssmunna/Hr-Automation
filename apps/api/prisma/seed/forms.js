@@ -108,16 +108,23 @@ export const FORMS = [
     fields: [
       f('verdict', 'Verdict', 'RADIO', {
         required: true,
+        systemKey: 'feedback.verdict',
         config: {
           options: [
             { value: 'like', label: 'Like' },
-            { value: 'dislike', label: 'Dislike' },
+            { value: 'dislike', label: "Don't like" },
           ],
         },
       }),
+      f('technical_depth', 'Technical depth', 'RATING', { required: true, config: { scale: 5 } }),
       f('communication', 'Communication', 'RATING', { required: true, config: { scale: 5 } }),
+      f('problem_solving', 'Problem solving', 'RATING', { required: true, config: { scale: 5 } }),
       f('culture_fit', 'Culture fit', 'RATING', { required: true, config: { scale: 5 } }),
-      f('comments', 'Comments', 'TEXTAREA', { required: true, config: { maxLength: 2000 } }),
+      f('comments', 'Why?', 'TEXTAREA', {
+        required: true,
+        systemKey: 'feedback.reasoning',
+        config: { minLength: 10, maxLength: 2000 },
+      }),
     ],
   },
   {
@@ -127,16 +134,21 @@ export const FORMS = [
     fields: [
       f('verdict', 'Verdict', 'RADIO', {
         required: true,
+        systemKey: 'feedback.verdict',
         config: {
           options: [
             { value: 'like', label: 'Like' },
-            { value: 'dislike', label: 'Dislike' },
+            { value: 'dislike', label: "Don't like" },
           ],
         },
       }),
       f('technical_skill', 'Technical skill', 'RATING', { required: true, config: { scale: 5 } }),
       f('problem_solving', 'Problem solving', 'RATING', { required: true, config: { scale: 5 } }),
-      f('comments', 'Comments', 'TEXTAREA', { required: true, config: { maxLength: 2000 } }),
+      f('comments', 'Why?', 'TEXTAREA', {
+        required: true,
+        systemKey: 'feedback.reasoning',
+        config: { minLength: 10, maxLength: 2000 },
+      }),
     ],
   },
   {

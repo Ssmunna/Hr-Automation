@@ -97,6 +97,21 @@ const CONTENT = {
     html: '<p>Your interview with <b>{{candidate.fullName}}</b> for {{circular.title}} is over. Please give your feedback.</p><p><a href="{{actionUrl}}">Give feedback</a></p>',
     text: 'Please give feedback on {{candidate.fullName}} ({{circular.title}}): {{actionUrl}}',
   },
+  'ceo.interview_choice_requested': {
+    subject: 'Your choice needed: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p>{{likes}} of {{reviewers}} reviewers liked <b>{{candidate.fullName}}</b> for <b>{{circular.title}}</b>. Should they meet you for the final interview?</p><p><a href="{{actionUrl}}">Open the application</a></p>',
+    text: '{{likes}} of {{reviewers}} reviewers liked {{candidate.fullName}} ({{circular.title}}). Your choice: {{actionUrl}}',
+  },
+  'routing.result': {
+    subject: 'Feedback decided: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p>{{result}}</p><p><b>{{candidate.fullName}}</b> · {{circular.title}}</p><p><a href="{{actionUrl}}">Open the interview</a></p>',
+    text: '{{candidate.fullName}} ({{circular.title}}): {{result}} {{actionUrl}}',
+  },
+  'final_interview.invited': {
+    subject: 'Please book your final interview: {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for meeting our team for <b>{{circular.title}}</b>. We would like to invite you to a final interview with our CEO. Please choose a time:</p><p><a href="{{book.url}}">Book my final interview</a></p><p>The link works until {{formatDate expiresAt}}.</p>',
+    text: 'Dear {{candidate.firstName}}, we would like to invite you to a final interview for {{circular.title}}. Book a time: {{book.url}} (valid until {{formatDate expiresAt}}).',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',

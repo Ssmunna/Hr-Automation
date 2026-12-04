@@ -149,3 +149,40 @@ registerEvent('interview.feedback_requested', {
     actionUrl: 'https://saf.example/app/interviews/x/feedback',
   },
 });
+
+registerEvent('ceo.interview_choice_requested', {
+  variables: (p, deps) => ({
+    candidate: { fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    likes: p.likes,
+    reviewers: p.reviewers,
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { fullName: 'Rafi Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    likes: 1,
+    reviewers: 2,
+    actionUrl: 'https://saf.example/app/applications/x',
+  },
+});
+
+const OUTCOME_TEXT = {
+  ALL_LIKE: 'All reviewers liked the candidate: invited to the final interview.',
+  SOME_LIKE: 'The reviewers were split: waiting for the CEO to choose.',
+  NONE_LIKE: 'No reviewer liked the candidate: a rejection email is scheduled.',
+};
+registerEvent('routing.result', {
+  variables: (p, deps) => ({
+    candidate: { fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    result: OUTCOME_TEXT[p.outcome],
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { fullName: 'Rafi Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    result: OUTCOME_TEXT.ALL_LIKE,
+    actionUrl: 'https://saf.example/app/interviews/x',
+  },
+});

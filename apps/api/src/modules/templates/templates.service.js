@@ -107,6 +107,9 @@ export function createTemplatesService({ prisma }) {
     })),
   });
 
+  // A final-interview invitation must not tell the candidate they are "selected": the CEO has not decided yet.
+  const BANNED = { 'final_interview.invited': [/\bselected\b/i, /\bselection\b/i] };
+
   /** Syntax and variable checks shared by publish and preview. */
   function validateVersion(template, v) {
     for (const [label, src] of [
@@ -116,6 +119,13 @@ export function createTemplatesService({ prisma }) {
     ]) {
       if (!src) continue;
       assertCompiles(src, label);
+      const banned = (BANNED[template.eventKey] ?? []).find((re) => re.test(src));
+      if (banned)
+        throw new AppError(
+          'VALIDATION_FAILED',
+          `${label} must not use the word "${src.match(banned)[0]}": the candidate has not been selected yet`,
+          [{ path: label, message: 'Wording not allowed for this message' }],
+        );
       if (template.eventKey) {
         const unknown = findUnknownVariables(src, sampleFor(template.eventKey));
         if (unknown.length)

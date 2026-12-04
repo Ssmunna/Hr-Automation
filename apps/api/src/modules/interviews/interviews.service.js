@@ -117,6 +117,21 @@ export function createInterviewsService(deps) {
     const i = await load(ctx, id);
     const mine = i.panel.some((m) => m.userId === ctx.userId);
     const live = i.status === 'BOOKED';
+    const rejection =
+      i.routingOutcome === 'NONE_LIKE'
+        ? await prisma.application.findUnique({
+            where: { id: i.applicationId },
+            select: { rejectionActionId: true },
+          })
+        : null;
+    const rejectionEmailAt = rejection?.rejectionActionId
+      ? (
+          await prisma.scheduledAction.findUnique({
+            where: { id: rejection.rejectionActionId },
+            select: { runAt: true },
+          })
+        )?.runAt
+      : null;
     const started = i.startsAt <= clock.now();
     return {
       id: i.id,
@@ -142,8 +157,12 @@ export function createInterviewsService(deps) {
         role: m.role,
         excused: Boolean(m.excusedAt),
         feedbackSubmitted: i.feedback.some((f) => f.reviewerUserId === m.userId),
+        excusedReason: m.excusedReason ?? null,
       })),
       feedback: progress(i),
+      routing: i.routingOutcome
+        ? { outcome: i.routingOutcome, routedAt: i.routedAt, rejectionEmailAt }
+        : null,
       canGiveFeedback:
         mine && i.round === 'FIRST' && ['BOOKED', 'COMPLETED'].includes(i.status) && started,
       actions: {
@@ -154,6 +173,7 @@ export function createInterviewsService(deps) {
           started &&
           !i.routedAt &&
           (isHr(ctx) || i.slot.ownerUserId === ctx.userId),
+        manageFeedback: isHr(ctx) && !i.routedAt && i.round === 'FIRST',
         addPanel:
           live &&
           i.round === 'FIRST' &&

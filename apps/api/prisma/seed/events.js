@@ -28,6 +28,7 @@ const rows = [
   ['shortlist.approved', 'Shortlist approved', 'RECRUITMENT', 'ASSIGNED_SORTERS:EA'],
   ['shortlist.returned', 'Shortlist returned', 'RECRUITMENT', 'ASSIGNED_SORTERS:EAT'],
   ['slots.needed', 'More interview slots needed', 'INTERVIEW', 'PANEL:EAT', 'HR:A'],
+  ['routing.result', 'Interview feedback decided', 'INTERVIEW', 'HR:A', 'SUPERVISOR:A'],
   ['interview.invited', 'Interview invitation', 'INTERVIEW', 'CANDIDATE:EW'],
   ['interview.booking_reminder', 'Interview booking reminder', 'INTERVIEW', 'CANDIDATE:EW'],
   ['interview.booked', 'Interview booked', 'INTERVIEW', 'CANDIDATE:EW'],
