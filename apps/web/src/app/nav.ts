@@ -30,7 +30,14 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Hiring',
     icon: Briefcase,
-    items: [{ label: 'Circulars', to: '/app/circulars', any: ['circular.view'] }],
+    items: [
+      { label: 'Circulars', to: '/app/circulars', any: ['circular.view'] },
+      {
+        label: 'Applications',
+        to: '/app/applications',
+        any: ['application.view', 'application.sort'],
+      },
+    ],
   },
   {
     label: 'Organisation',

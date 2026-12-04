@@ -30,12 +30,14 @@ export function RequirePermission({
   children,
 }: {
   perm?: string;
-  anyOf?: string;
+  anyOf?: string | string[];
   children: React.ReactNode;
 }) {
   const { data: me } = useMe();
   // `anyOf` also accepts a department-scoped grant: for pages that list data the service filters by department.
-  const ok = anyOf ? canAnywhere(me ?? undefined, anyOf) : can(me ?? undefined, perm ?? '');
+  const ok = anyOf
+    ? [anyOf].flat().some((k) => canAnywhere(me ?? undefined, k))
+    : can(me ?? undefined, perm ?? '');
   return ok ? <>{children}</> : <NoPermission />;
 }
 

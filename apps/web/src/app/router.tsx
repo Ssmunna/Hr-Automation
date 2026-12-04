@@ -17,6 +17,9 @@ import { HolidaysPage } from '@/features/admin/HolidaysPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
+import { ApplicationsPage } from '@/features/applications/ApplicationsPage';
+import { ApplicationDetailPage } from '@/features/applications/ApplicationDetailPage';
+import { DownloadPage } from '@/features/applications/DownloadPage';
 import { DelegationsPage } from '@/features/admin/DelegationsPage';
 
 /** Route tree (design doc §5). Each delivery card adds its routes here; page files stay in features/<x>/. */
@@ -87,6 +90,9 @@ export const routes = [
 
 function adminRoutes() {
   return [
+    { path: 'applications', element: <ApplicationsPage /> },
+    { path: 'applications/:id', element: <ApplicationDetailPage /> },
+    { path: 'downloads/:id', element: <DownloadPage /> },
     { path: 'circulars', element: <CircularsPage /> },
     { path: 'circulars/new', element: <CircularFormPage /> },
     { path: 'circulars/:id', element: <CircularDetailPage /> },
