@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { dhakaToday } from '@saf/schemas';
-import { makeApp, hasDb, createUser, sessionCookie, post, CSRF } from './helpers/app.js';
+import { makeApp, hasDb, createUser, sessionCookie, post } from './helpers/app.js';
 import { addDays, clock } from '../src/lib/time.js';
 import { inviteToBook } from '../src/modules/interviews/invitations.service.js';
 import { getActionType } from '../src/modules/scheduler/types.js';
@@ -102,10 +102,7 @@ describe.skipIf(!hasDb)('Staff interviews (IV-01 … IV-07)', () => {
       },
     });
   };
-  const get = (token, path = '') => request(app).get(`/api/v1/public/book/${token}${path}`);
   const bookReq = (token, slotId) => post(app, `/api/v1/public/book/${token}`).send({ slotId });
-  const statusOf = async (id) =>
-    (await prisma.application.findUniqueOrThrow({ where: { id } })).status;
 
   /** an invited candidate on a circular with the interviewer assigned */
   async function invited(job, name = 'Rafi Ahmed') {
