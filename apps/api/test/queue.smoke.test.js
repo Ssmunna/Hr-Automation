@@ -57,6 +57,7 @@ describe.skipIf(!process.env.REDIS_URL)('BullMQ wiring (real Redis)', () => {
       'interview.upcoming',
     ]);
     expect(Object.keys(map.get('maintenance')).sort()).toEqual([
+      'candidates.anonymize',
       'circulars.close_expired',
       'idempotency.cleanup',
       'outbox.prune',

@@ -57,6 +57,8 @@ import { channelsRouter } from './modules/channels/channels.routes.js';
 import { createChannelsService } from './modules/channels/channels.service.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { createAuditReader } from './modules/audit/audit.read.js';
+import { searchRouter } from './modules/search/search.routes.js';
+import { createSearchService } from './modules/search/search.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -86,6 +88,7 @@ export function buildRoutes(deps) {
   router.use(rejectionsRouter(createRejectionsService(deps)));
   router.use(channelsRouter(createChannelsService(deps)));
   router.use(auditRouter(createAuditReader(deps)));
+  router.use(searchRouter(createSearchService(deps)));
   router.use(slotsRouter(createSlotsService(deps)));
   router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));

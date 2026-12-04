@@ -53,6 +53,11 @@ export async function upsertSchedules({ queues, prisma }) {
     { name: 'circulars.close_expired' },
   );
   await q('maintenance').upsertJobScheduler(
+    'candidates-anonymize',
+    { pattern: '30 3 * * *', tz: TZ },
+    { name: 'candidates.anonymize' },
+  );
+  await q('maintenance').upsertJobScheduler(
     'maintenance-tokens',
     { pattern: '0 3 * * *', tz: TZ },
     { name: 'tokens.cleanup' },

@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn';
 import { api, get, send } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { canAnywhere } from '@/lib/permissions';
+import { GlobalSearch } from '@/components/saf/GlobalSearch';
 import { qk } from '@/lib/queryKeys';
 import { useClearSession, useMe } from '@/features/auth/useMe';
 import { NAV_GROUPS, TOP_LINKS } from '@/app/nav';
@@ -281,7 +282,15 @@ function NotificationBell({ count }: { count: number }) {
   );
 }
 
-function Header({ tasks, unread }: { tasks: number; unread: number }) {
+function Header({
+  tasks,
+  unread,
+  onSearch,
+}: {
+  tasks: number;
+  unread: number;
+  onSearch: () => void;
+}) {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const clear = useClearSession();
@@ -298,12 +307,14 @@ function Header({ tasks, unread }: { tasks: number; unread: number }) {
           className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint"
           aria-hidden
         />
-        <input
-          readOnly
+        <button
+          type="button"
           aria-label="Search"
-          placeholder="Search people, circulars, records"
-          className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-16 text-body placeholder:text-faint"
-        />
+          onClick={onSearch}
+          className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-16 text-left text-body text-faint"
+        >
+          Search people, circulars, records
+        </button>
         <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 text-caption text-muted-foreground">
           Ctrl K
         </kbd>
@@ -368,6 +379,17 @@ export function AppShell() {
   const { data: me } = useMe();
   const counts = useCounts();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching((s) => !s);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, collapsed ? '1' : '0');
@@ -387,13 +409,14 @@ export function AppShell() {
         unread={counts.unread}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header tasks={counts.tasks} unread={counts.unread} />
+        <Header tasks={counts.tasks} unread={counts.unread} onSearch={() => setSearching(true)} />
         {acting && (
           <Banner kind="amber" title="Acting on behalf of the CEO" className="mx-6 mt-4">
             Your actions are recorded as done on the CEO’s behalf until{' '}
             {new Date(acting.endsAt).toLocaleDateString('en-GB')}.
           </Banner>
         )}
+        <GlobalSearch open={searching} onOpenChange={setSearching} />
         <main className="flex-1 overflow-y-auto px-6 py-5">
           <Outlet />
         </main>

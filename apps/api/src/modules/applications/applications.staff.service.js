@@ -169,6 +169,54 @@ export function createApplicationsStaffService(deps) {
     ];
   }
 
+  /**
+   * Candidates for the global search: the people behind applications this person may open, never more than the
+   * lists show. Anonymised people are not found. One entry per candidate, pointing at their newest application.
+   */
+  async function searchCandidates(ctx, q) {
+    const visible = await visibleWhere(ctx);
+    const apps = await prisma.application.findMany({
+      where: {
+        AND: [
+          visible,
+          {
+            candidate: {
+              anonymizedAt: null,
+              OR: [
+                { fullName: { contains: q, mode: 'insensitive' } },
+                { email: { contains: q, mode: 'insensitive' } },
+                { phone: { contains: q } },
+              ],
+            },
+          },
+        ],
+      },
+      orderBy: { appliedAt: 'desc' },
+      take: 30,
+      select: {
+        id: true,
+        status: true,
+        candidate: { select: { id: true, fullName: true } },
+        circular: { select: { title: true } },
+      },
+    });
+    const seen = new Set();
+    const out = [];
+    for (const a of apps) {
+      if (seen.has(a.candidate.id)) continue;
+      seen.add(a.candidate.id);
+      out.push({
+        id: a.id,
+        title: a.candidate.fullName,
+        subtitle: a.circular.title,
+        status: a.status,
+        url: `/app/applications/${a.id}`,
+      });
+      if (out.length === 5) break;
+    }
+    return out;
+  }
+
   const row = (a, actions) => ({
     id: a.id,
     candidate: {
@@ -209,6 +257,7 @@ export function createApplicationsStaffService(deps) {
   }
 
   return {
+    searchCandidates,
     async tree(ctx) {
       const where = await visibleWhere(ctx);
       const groups = await prisma.application.groupBy({ by: ['circularId'], where, _count: true });

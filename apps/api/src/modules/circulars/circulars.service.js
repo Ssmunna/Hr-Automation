@@ -262,6 +262,35 @@ export function createCircularsService(deps) {
       });
     },
 
+    /** A few circulars for the global search: by title or code, only the ones this person may see. */
+    async search(ctx, q) {
+      const rows = await prisma.circular.findMany({
+        where: {
+          ...visibleWhere(ctx),
+          OR: [
+            { title: { contains: q, mode: 'insensitive' } },
+            { code: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          department: { select: { name: true } },
+        },
+      });
+      return rows.map((c) => ({
+        id: c.id,
+        title: c.title,
+        subtitle: `${c.code} · ${c.department.name}`,
+        status: c.status,
+        url: `/app/circulars/${c.id}`,
+      }));
+    },
+
     async list(ctx, { status, departmentId, q, page, pageSize }) {
       const base = {
         ...visibleWhere(ctx),

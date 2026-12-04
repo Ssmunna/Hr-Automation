@@ -3,10 +3,11 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  DeleteObjectCommand,
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
 
-/** MinIO (S3 API). Interface: put(key, buffer, contentType), get(key) → { stream, size }, ping(). */
+/** MinIO (S3 API). Interface: put(key, buffer, contentType), get(key) → { stream, size }, remove(key), ping(). */
 export function createStorage({ endpoint, accessKey, secretKey, bucket }) {
   const s3 = new S3Client({
     endpoint,
@@ -24,6 +25,9 @@ export function createStorage({ endpoint, accessKey, secretKey, bucket }) {
     async get(key) {
       const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
       return { stream: res.Body, size: res.ContentLength };
+    },
+    async remove(key) {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
     },
     async ping() {
       await s3.send(new HeadBucketCommand({ Bucket: bucket }));
@@ -44,6 +48,9 @@ export function createMemoryStorage(bucket = 'test') {
       const buf = objects.get(key);
       if (!buf) throw new Error('NoSuchKey');
       return { stream: Readable.from(buf), size: buf.length };
+    },
+    async remove(key) {
+      objects.delete(key);
     },
     async ping() {},
   };
