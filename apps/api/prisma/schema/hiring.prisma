@@ -237,7 +237,7 @@ model Application {
   lead           Lead?
   invitations    InterviewInvitation[]
   interviews     Interview[]
-  //@later ceoDecisions   CeoDecision[]
+  ceoDecisions   CeoDecision[]
   //@later offers         Offer[] // D2 P1
 
   @@unique([circularId, candidateId]) // one application per person per circular (409 on repeat)

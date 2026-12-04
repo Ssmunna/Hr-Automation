@@ -122,6 +122,16 @@ const CONTENT = {
     html: '<p>A reminder: the interview for <b>{{circular.title}}</b> is tomorrow, {{formatDateTime interview.startsAt}} (Dhaka time), {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p>',
     text: 'Reminder: the interview for {{circular.title}} is tomorrow, {{formatDateTime interview.startsAt}}, {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.',
   },
+  'ceo.decision_requested': {
+    subject: 'Final decision needed: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p>The final interview with <b>{{candidate.fullName}}</b> for <b>{{circular.title}}</b> is over. Please select or reject.</p><p><a href="{{actionUrl}}">Open the decision</a></p>',
+    text: 'Final decision needed: {{candidate.fullName}} ({{circular.title}}): {{actionUrl}}',
+  },
+  'selection.selected': {
+    subject: 'Selected: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p><b>{{candidate.fullName}}</b> was selected for <b>{{circular.title}}</b> by {{decidedBy.name}}{{#if onBehalfOf.name}}, acting for {{onBehalfOf.name}}{{/if}}. The candidate has not been told yet.</p><p><a href="{{actionUrl}}">Open the application</a></p>',
+    text: '{{candidate.fullName}} was selected for {{circular.title}} by {{decidedBy.name}}. The candidate has not been told yet. {{actionUrl}}',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',

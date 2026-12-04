@@ -30,7 +30,43 @@ export async function completeInterview(tx, id) {
     },
   );
   await audit(tx, ctx, { action: 'interview.complete', entityType: 'Interview', entityId: id });
-  if (i.round !== 'FIRST') return true;
+  if (i.round !== 'FIRST') {
+    // No feedback form for the final round: the CEO (and anyone acting for them) is asked to decide.
+    const now = clock.now();
+    const ceo = await tx.user.findMany({
+      where: { status: 'ACTIVE', roles: { some: { role: { key: 'CEO' }, departmentId: null } } },
+      select: { id: true },
+    });
+    const delegates = await tx.approvalDelegation.findMany({
+      where: {
+        revokedAt: null,
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+        permissionKeys: { has: 'selection.decide' },
+      },
+      select: { delegateId: true },
+    });
+    for (const userId of new Set([...ceo.map((u) => u.id), ...delegates.map((d) => d.delegateId)]))
+      await reminders.open(tx, {
+        kind: 'ceo.decide',
+        entityType: 'Application',
+        entityId: i.applicationId,
+        recipientUserId: userId,
+        title: `Final decision: ${i.application.candidate.fullName} (${i.application.circular.title})`,
+        actionUrl: `/app/decisions/${i.applicationId}`,
+      });
+    await emit(
+      tx,
+      'ceo.decision_requested',
+      { entityType: 'Application', entityId: i.applicationId },
+      {
+        candidate: { name: i.application.candidate.fullName },
+        circularTitle: i.application.circular.title,
+        actionUrl: `/app/decisions/${i.applicationId}`,
+      },
+    );
+    return true;
+  }
   // Someone who already gave feedback before the interview was marked complete needs no task.
   const given = new Set(
     (

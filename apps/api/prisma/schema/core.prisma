@@ -205,7 +205,7 @@ model User {
   slotsOwned           InterviewSlot[]            @relation("SlotOwner")
   panelSeats           InterviewPanelMember[]     @relation("PanelMemberUser")
   feedbackGiven        InterviewFeedback[]        @relation("FeedbackReviewer")
-  //@later ceoDecisions         CeoDecision[]              @relation("CeoDecisionBy")
+  ceoDecisions         CeoDecision[]              @relation("CeoDecisionBy")
 
   // onboarding (D2 P1)
   //@later employee Employee? @relation("EmployeeLogin")

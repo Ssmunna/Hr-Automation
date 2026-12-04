@@ -46,6 +46,7 @@ const rows = [
     'CEO:EAT',
   ],
   ['final_interview.invited', 'Final interview invitation', 'INTERVIEW', 'CANDIDATE:EW'],
+  ['selection.selected', 'Candidate selected', 'SELECTION', 'HR:EA', 'CEO:EA'],
   ['ceo.decision_requested', 'CEO decision requested', 'SELECTION', 'CEO:EAT'],
   ['rejection.not_shortlisted', 'Rejection: not shortlisted', 'REJECTION', 'CANDIDATE:E'],
   ['rejection.after_interview', 'Rejection: after interview', 'REJECTION', 'CANDIDATE:E'],

@@ -53,5 +53,35 @@ export async function inviteToBook(tx, ctx, { application, candidate, circular, 
       expiresAt: expiresAt.toISOString(),
     },
   );
+  if (round === 'FINAL') await warnIfNoFinalSlots(tx, circular, expiresAt);
   return { invitation, token };
+}
+
+/** The CEO has no open FINAL slots before the link expires: ask the CEO (and HR) to add some. */
+async function warnIfNoFinalSlots(tx, circular, expiresAt) {
+  const ceo = await tx.userRole.findMany({
+    where: { role: { key: 'CEO' }, user: { status: 'ACTIVE' } },
+    select: { userId: true },
+  });
+  const open = await tx.interviewSlot.count({
+    where: {
+      round: 'FINAL',
+      status: 'OPEN',
+      ownerUserId: { in: ceo.map((c) => c.userId) },
+      startsAt: { gt: clock.now(), lte: expiresAt },
+    },
+  });
+  if (open > 0) return;
+  await emit(
+    tx,
+    'slots.needed',
+    { entityType: 'Circular', entityId: circular.id },
+    {
+      title: circular.title,
+      shortlistedCount: 1,
+      openSlots: 0,
+      panelUserIds: ceo.map((c) => c.userId),
+      discriminator: `final:${clock.now().toISOString()}`,
+    },
+  );
 }

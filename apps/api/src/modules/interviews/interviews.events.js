@@ -229,3 +229,32 @@ registerEvent('interview.upcoming', {
     actionUrl: 'https://saf.example/app/interviews/x',
   },
 });
+
+registerEvent('ceo.decision_requested', {
+  variables: (p, deps) => ({
+    candidate: { fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { fullName: 'Tanvir Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    actionUrl: 'https://saf.example/app/decisions/x',
+  },
+});
+registerEvent('selection.selected', {
+  variables: (p, deps) => ({
+    candidate: { fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    decidedBy: { name: p.decidedByName },
+    onBehalfOf: { name: p.onBehalfOfName ?? '' },
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { fullName: 'Tanvir Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    decidedBy: { name: 'CEO' },
+    onBehalfOf: { name: '' },
+    actionUrl: 'https://saf.example/app/applications/x',
+  },
+});

@@ -1,0 +1,35 @@
+// =============================================================================
+// SAF · prisma/schema/selection.prisma  (D1 · Phase 4, cards H-14, H-16)
+// CEO decisions: whether to take the final interview (when only some
+// reviewers liked) and the final Select / Reject. Rejection emails are
+// scheduled_actions (core) of type rejection.send.
+// =============================================================================
+
+enum CeoDecisionKind {
+  INTERVIEW_CHOICE // after SOME_LIKE routing
+  FINAL // after the final interview
+}
+
+enum CeoOutcome {
+  TAKE_INTERVIEW // INTERVIEW_CHOICE only
+  SELECT // FINAL only
+  REJECT // both
+}
+
+model CeoDecision {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  applicationId    String          @map("application_id") @db.Uuid
+  kind             CeoDecisionKind
+  outcome          CeoOutcome
+  note             String?         @db.VarChar(2000) // required for REJECT (CHECK); internal only
+  decidedById      String          @map("decided_by_id") @db.Uuid
+  onBehalfOfUserId String?         @map("on_behalf_of_user_id") @db.Uuid // delegate acting for the CEO
+  decidedAt        DateTime        @default(now()) @map("decided_at") @db.Timestamptz(3)
+  supersededAt     DateTime?       @map("superseded_at") @db.Timestamptz(3) // set when HR reopens the application
+
+  application Application @relation(fields: [applicationId], references: [id])
+  decidedBy   User        @relation("CeoDecisionBy", fields: [decidedById], references: [id])
+
+  @@index([applicationId, kind]) // one live decision per kind: partial unique in selection-extras.sql
+  @@map("ceo_decisions")
+}

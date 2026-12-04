@@ -49,6 +49,8 @@ import { interviewsRouter } from './modules/interviews/interviews.routes.js';
 import { createInterviewsService } from './modules/interviews/interviews.service.js';
 import { feedbackRouter } from './modules/interviews/feedback.routes.js';
 import { createFeedbackService } from './modules/interviews/feedback.service.js';
+import { selectionsRouter } from './modules/selections/selections.routes.js';
+import { createSelectionsService } from './modules/selections/selections.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -74,6 +76,7 @@ export function buildRoutes(deps) {
   router.use(bookingRouter(createBookingService(deps), deps));
   router.use(interviewsRouter(createInterviewsService(deps)));
   router.use(feedbackRouter(createFeedbackService(deps)));
+  router.use(selectionsRouter(createSelectionsService(deps), deps));
   router.use(slotsRouter(createSlotsService(deps)));
   router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));
