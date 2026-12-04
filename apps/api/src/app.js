@@ -8,6 +8,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { csrf } from './middleware/csrf.js';
 import { session } from './middleware/session.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createAccessService } from './modules/auth/access.js';
 import { COOKIE } from './modules/auth/auth.routes.js';
 
 /**
@@ -31,11 +32,12 @@ export function buildApp(deps) {
     }),
   );
   app.set('trust proxy', 1); // behind Nginx
-  const auth = createAuthService(deps);
-  app.use(session(auth, COOKIE));
+  const access = createAccessService(deps);
+  const auth = createAuthService({ ...deps, access });
+  app.use(session(auth, access, COOKIE));
   app.use(csrf(deps.env.APP_URL));
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api/v1', buildRoutes({ ...deps, auth, version: deps.env.APP_VERSION }));
+  app.use('/api/v1', buildRoutes({ ...deps, auth, access, version: deps.env.APP_VERSION }));
   app.use(notFound);
   app.use(errorHandler(deps.logger));
   return app;

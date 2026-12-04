@@ -5,6 +5,7 @@ import { buildApp } from '../../src/app.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { createMemoryStorage } from '../../src/lib/storage.js';
 import { createAuthService } from '../../src/modules/auth/auth.service.js';
+import { createAccessService } from '../../src/modules/auth/access.js';
 import { hashPassword } from '../../src/lib/password.js';
 
 export const env = {
@@ -44,6 +45,8 @@ export function fakeRedis() {
     },
     expire: async () => 1,
     get: async (k) => (data.has(k) ? String(data.get(k)) : null),
+    set: async (k, v) => void data.set(k, v),
+    del: async (k) => data.delete(k),
     flushall: async () => data.clear(),
   };
 }
@@ -54,8 +57,9 @@ export function makeApp(overrides = {}) {
   const storage = overrides.storage ?? createMemoryStorage();
   const redis = overrides.redis ?? fakeRedis();
   const app = buildApp({ env, logger, prisma, redis, storage, ...overrides });
-  const auth = createAuthService({ prisma, redis });
-  return { app, logs: lines, prisma, storage, redis, auth };
+  const access = createAccessService({ prisma, redis });
+  const auth = createAuthService({ prisma, redis, access });
+  return { app, logs: lines, prisma, storage, redis, auth, access };
 }
 
 export async function createUser(prisma, email, { status = 'ACTIVE', password = PASSWORD } = {}) {

@@ -17,7 +17,7 @@ const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60 * 1000;
 const INVALID_LOGIN = 'Invalid email or password';
 
-export function createAuthService({ prisma, redis }) {
+export function createAuthService({ prisma, redis, access }) {
   async function createSession(tx, userId, { ip, userAgent }) {
     const raw = newSecret();
     const now = clock.now();
@@ -152,28 +152,16 @@ export function createAuthService({ prisma, redis }) {
     },
 
     async me(ctx) {
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { id: ctx.userId },
-        include: {
-          roles: {
-            include: { role: { include: { permissions: { include: { permission: true } } } } },
-          },
-        },
-      });
-      const permissions = new Set();
-      const departmentPermissions = {};
-      for (const ur of user.roles) {
-        for (const rp of ur.role.permissions) {
-          const key = rp.permission.key;
-          if (ur.departmentId == null) permissions.add(key);
-          else (departmentPermissions[key] ??= []).push(ur.departmentId);
-        }
-      }
+      const [user, acc] = await Promise.all([
+        prisma.user.findUniqueOrThrow({ where: { id: ctx.userId } }),
+        access.load(ctx.userId),
+      ]);
       return {
         user: { id: user.id, email: user.email, name: user.name },
-        roles: user.roles.map((ur) => ({ key: ur.role.key, departmentId: ur.departmentId })),
-        permissions: [...permissions].sort(),
-        departmentPermissions,
+        roles: acc.roles,
+        permissions: acc.global,
+        departmentPermissions: acc.byDept,
+        delegations: acc.delegations,
       };
     },
 
