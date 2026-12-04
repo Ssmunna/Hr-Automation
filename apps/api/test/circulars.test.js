@@ -164,11 +164,17 @@ describe.skipIf(!hasDb)('circulars (CI-01 … CI-12)', () => {
     ).toBe(400);
   });
 
-  it('CI-06: codes run in sequence and slugs are unique', async () => {
-    const a = (await create(c.sup, eng.id, { title: 'Same Title' })).body.data;
-    const b = (await create(c.sup, eng.id, { title: 'Same Title' })).body.data;
-    expect(Number(b.code.split('-')[2])).toBe(Number(a.code.split('-')[2]) + 1);
-    expect(a.slug).not.toBe(b.slug);
+  it('CI-06: codes run in sequence (never repeated, even when created at the same moment) and slugs are unique', async () => {
+    const made = await Promise.all(
+      Array.from({ length: 5 }, () => create(c.sup, eng.id, { title: 'Same Title' })),
+    );
+    const rows = made.map((r) => r.body.data);
+    const numbers = rows.map((r) => Number(r.code.split('-')[2]));
+    expect(new Set(numbers).size).toBe(5);
+    expect(new Set(rows.map((r) => r.slug)).size).toBe(5);
+    // other test files create circulars at the same time, so the numbers rise but are not necessarily consecutive
+    const a = (await create(c.sup, eng.id, { title: 'Later' })).body.data;
+    expect(Number(a.code.split('-')[2])).toBeGreaterThan(Math.max(...numbers));
   });
 
   it('CI-02: submit moves to PENDING_APPROVAL, opens one reminder per HR user and emits circular.submitted', async () => {
