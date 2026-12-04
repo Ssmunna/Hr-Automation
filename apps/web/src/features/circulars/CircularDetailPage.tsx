@@ -195,6 +195,11 @@ function DetailContent() {
             {can('submit') && (
               <Button onClick={() => setDialog('submit')}>Submit for approval</Button>
             )}
+            {can('sort') && (
+              <Button asChild>
+                <Link to={`/app/circulars/${c.id}/sort`}>Sort CVs</Link>
+              </Button>
+            )}
             {can('close') && (
               <Button variant="outline" onClick={() => setDialog('close')}>
                 Close circular

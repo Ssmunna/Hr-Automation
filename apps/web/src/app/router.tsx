@@ -20,6 +20,7 @@ import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
 import { ApplicationsPage } from '@/features/applications/ApplicationsPage';
 import { ApplicationDetailPage } from '@/features/applications/ApplicationDetailPage';
 import { DownloadPage } from '@/features/applications/DownloadPage';
+import { SortingPage } from '@/features/sorting/SortingPage';
 import { DelegationsPage } from '@/features/admin/DelegationsPage';
 
 /** Route tree (design doc §5). Each delivery card adds its routes here; page files stay in features/<x>/. */
@@ -97,6 +98,7 @@ function adminRoutes() {
     { path: 'circulars/new', element: <CircularFormPage /> },
     { path: 'circulars/:id', element: <CircularDetailPage /> },
     { path: 'circulars/:id/edit', element: <CircularFormPage /> },
+    { path: 'circulars/:id/sort', element: <SortingPage /> },
     { path: 'admin/users', element: <UsersPage /> },
     { path: 'admin/users/:id', element: <UserDetailPage /> },
     { path: 'admin/roles', element: <RolesPage /> },

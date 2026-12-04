@@ -5,7 +5,16 @@ import type { FormSnapshot } from '@/components/dynamic-form/types';
 
 export type CircularStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'RETURNED' | 'PUBLISHED' | 'CLOSED';
 export type Action =
-  'edit' | 'submit' | 'delete' | 'approve' | 'return' | 'close' | 'reopen' | 'share' | 'assign';
+  | 'edit'
+  | 'submit'
+  | 'delete'
+  | 'approve'
+  | 'return'
+  | 'close'
+  | 'reopen'
+  | 'share'
+  | 'assign'
+  | 'sort';
 
 export interface CircularRow {
   id: string;
