@@ -2,6 +2,8 @@ import express from 'express';
 import helmet from 'helmet';
 import './events.js';
 import { buildRoutes } from './routes.js';
+import { createPublicJobsService } from './modules/public-jobs/public-jobs.service.js';
+import { jobMeta } from './middleware/jobMeta.js';
 import { requestId } from './middleware/requestId.js';
 import { requestLog } from './middleware/requestLog.js';
 import { notFound } from './middleware/notFound.js';
@@ -38,6 +40,15 @@ export function buildApp(deps) {
   app.use(session(auth, access, COOKIE));
   app.use(csrf(deps.env.APP_URL));
   app.use(express.json({ limit: '1mb' }));
+  if (deps.webIndexPath)
+    app.get(
+      '/jobs/:slug',
+      jobMeta({
+        indexHtmlPath: deps.webIndexPath,
+        service: createPublicJobsService(deps),
+        appUrl: deps.env.APP_URL,
+      }),
+    );
   app.use('/api/v1', buildRoutes({ ...deps, auth, access, version: deps.env.APP_VERSION }));
   app.use(notFound);
   app.use(errorHandler(deps.logger));

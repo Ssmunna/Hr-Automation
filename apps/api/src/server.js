@@ -15,6 +15,7 @@ const app = buildApp({
   logger,
   crypto: cryptoFromEnv(env),
   channels: createChannels(env, logger),
+  webIndexPath: env.WEB_INDEX_HTML,
   prisma: createPrisma(),
   queues: createQueues(bullConnection(env.REDIS_URL)),
   redis: createRedis(env.REDIS_URL),

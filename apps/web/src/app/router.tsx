@@ -6,6 +6,7 @@ import { ForgotPasswordPage, LoginPage, SetPasswordPage } from '@/features/auth/
 import { HomePage } from '@/features/tasks/HomePage';
 import { InboxPage } from '@/features/notifications/InboxPage';
 import { NotFoundPage } from '@/app/NotFound';
+import { PublicLayout } from '@/app/layouts/PublicLayout';
 import { UsersPage } from '@/features/admin/UsersPage';
 import { UserDetailPage } from '@/features/admin/UserDetailPage';
 import { RolesPage } from '@/features/admin/RolesPage';
@@ -41,6 +42,20 @@ export const routes = [
           ...adminRoutes(),
           { path: '*', element: <NotFoundPage /> },
         ],
+      },
+    ],
+  },
+  {
+    // Candidate pages are loaded on demand, so candidates never download the staff app.
+    element: <PublicLayout />,
+    children: [
+      {
+        path: '/jobs',
+        lazy: async () => ({ Component: (await import('@/features/public/JobsPage')).JobsPage }),
+      },
+      {
+        path: '/jobs/:slug',
+        lazy: async () => ({ Component: (await import('@/features/public/JobPage')).JobPage }),
       },
     ],
   },

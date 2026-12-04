@@ -12,6 +12,7 @@ const schema = z.object({
   MINIO_ACCESS_KEY: z.string().min(1),
   MINIO_SECRET_KEY: z.string().min(1),
   MINIO_BUCKET: z.string().min(3).max(63),
+  WEB_INDEX_HTML: z.string().optional(), // built web app index.html; lets /jobs/:slug carry share-preview meta tags
   // Outgoing channels. Without Gmail credentials the console transport only logs the message.
   MAIL_TRANSPORT: z.enum(['gmail', 'console']).default('console'),
   MAIL_REDIRECT_TO: z.email().optional(), // staging: every email goes to this one inbox

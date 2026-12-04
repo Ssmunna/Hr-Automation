@@ -14,6 +14,15 @@ export const SETTINGS_REGISTRY = {
   'company.name': def('General', 'Company name', 'text', z.string().trim().min(2).max(120), {
     hint: 'Shown in emails and letters',
   }),
+  'company.area': def('General', 'Office area', 'text', z.string().trim().min(2).max(120), {
+    hint: 'Shown under the job title, e.g. Dhanmondi, Dhaka',
+  }),
+  'company.address': def('General', 'Address', 'text', z.string().trim().min(5).max(300), {
+    hint: 'Footer of the public job pages',
+  }),
+  'company.contact_email': def('General', 'Contact email', 'text', z.email().max(254), {
+    hint: 'Footer of the public job pages',
+  }),
   'calendar.timezone': def('General', 'Time zone', 'readonly', z.literal('Asia/Dhaka'), {
     hint: 'All dates and times in SAF are Dhaka time',
   }),

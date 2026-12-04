@@ -1,6 +1,9 @@
 // Default settings (06-database-core.md §9). Each key gets its own Zod schema in code later (settings.registry.js).
 export const SETTINGS = {
   'company.name': 'Second Source',
+  'company.area': 'Dhanmondi, Dhaka',
+  'company.address': 'Second Source, House 12, Road 5, Dhanmondi, Dhaka 1205',
+  'company.contact_email': 'jobs@secondsource.com.bd',
   'calendar.timezone': 'Asia/Dhaka',
   'calendar.weekend_days': [5, 6],
   'notifications.quiet_hours': { from: '21:00', to: '09:00' },
