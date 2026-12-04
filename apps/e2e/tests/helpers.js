@@ -148,7 +148,7 @@ export async function setup() {
 }
 
 /** A candidate submits the public form through the API (the same calls the page makes). */
-export async function applyViaApi(slug, person) {
+export async function applyViaApi(slug, person, extra = {}) {
   await ctl.resetLimits();
   const form = await (await fetch(`${BASE}/api/v1/public/jobs/${slug}/application-form`)).json();
   const { versionId, uploadToken } = form.data;
@@ -183,6 +183,7 @@ export async function applyViaApi(slug, person) {
         can_join_immediately: 'yes',
         cv: [file.fileId],
         consent_whatsapp: true,
+        ...extra,
       },
     }),
   });
