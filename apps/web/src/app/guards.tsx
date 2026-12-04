@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useMe } from '@/features/auth/useMe';
 import { LoadingState, NoPermission } from '@/components/feedback/States';
-import { can } from '@/lib/permissions';
+import { can, canAnywhere } from '@/lib/permissions';
 
 export function RequireAuth() {
   const { data: me, isLoading, isError } = useMe();
@@ -24,9 +24,19 @@ export function RequireAuth() {
 }
 
 /** Page-level guard. The API still enforces; this only avoids showing a page that would fail. */
-export function RequirePermission({ perm, children }: { perm: string; children: React.ReactNode }) {
+export function RequirePermission({
+  perm,
+  anyOf,
+  children,
+}: {
+  perm?: string;
+  anyOf?: string;
+  children: React.ReactNode;
+}) {
   const { data: me } = useMe();
-  return can(me ?? undefined, perm) ? <>{children}</> : <NoPermission />;
+  // `anyOf` also accepts a department-scoped grant: for pages that list data the service filters by department.
+  const ok = anyOf ? canAnywhere(me ?? undefined, anyOf) : can(me ?? undefined, perm ?? '');
+  return ok ? <>{children}</> : <NoPermission />;
 }
 
 /** Hides what the user cannot do: <Can perm="user.manage"><Button/></Can> */

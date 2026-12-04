@@ -9,6 +9,11 @@ export const qk = {
   roles: ['roles'] as const,
   delegations: ['delegations'] as const,
   settings: ['settings'] as const,
+  circulars: {
+    list: (p: unknown) => ['circulars', 'list', p] as const,
+    one: (id: string) => ['circulars', id] as const,
+    form: ['circulars', 'form'] as const,
+  },
   holidays: ['holidays'] as const,
   notifications: {
     mine: (p?: unknown) => ['notifications', 'mine', p] as const,

@@ -1,4 +1,12 @@
-import { Home, Inbox, Users, SlidersHorizontal, ScrollText, type LucideIcon } from 'lucide-react';
+import {
+  Home,
+  Inbox,
+  Users,
+  SlidersHorizontal,
+  ScrollText,
+  Briefcase,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -19,6 +27,11 @@ export const TOP_LINKS = [
 
 /** Sidebar groups. Each delivery card adds its own items here when its pages exist (design doc §5). */
 export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Hiring',
+    icon: Briefcase,
+    items: [{ label: 'Circulars', to: '/app/circulars', any: ['circular.view'] }],
+  },
   {
     label: 'Organisation',
     icon: Users,
