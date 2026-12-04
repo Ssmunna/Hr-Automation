@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/input';
@@ -18,6 +19,7 @@ import { statusInfo } from '@/lib/status';
 import { qk } from '@/lib/queryKeys';
 import { post, useAction } from '@/features/admin/hooks';
 import { useApplication, useHistory, useMessages } from './hooks';
+import { FollowUpActions, RejectionPanel } from './RejectionPanel';
 
 const TABS = ['Application', 'CV', 'Interviews', 'Feedback', 'Messages', 'History'] as const;
 type Tab = (typeof TABS)[number];
@@ -145,6 +147,7 @@ function MessageDialog({
 function DetailContent() {
   const { id = '' } = useParams();
   const q = useApplication(id);
+  const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('Application');
   const [dialog, setDialog] = useState<null | 'hold' | 'withdraw' | 'release'>(null);
   const [openMessage, setOpenMessage] = useState<string | null>(null);
@@ -199,6 +202,7 @@ function DetailContent() {
           further.
         </Banner>
       ))}
+      {a.status === 'REJECTED' && <RejectionPanel applicationId={id} />}
       <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-4">
         <span className="flex size-14 items-center justify-center rounded-full bg-accent text-lead font-semibold text-accent-foreground">
           {initials(a.candidate.name)}
@@ -229,6 +233,11 @@ function DetailContent() {
             Release hold
           </Button>
         )}
+        <FollowUpActions
+          applicationId={id}
+          actions={a.allowedActions}
+          onDone={() => qc.invalidateQueries({ queryKey: ['applications'] })}
+        />
         {has('withdraw') && (
           <Button
             variant="outline"

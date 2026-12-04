@@ -513,6 +513,10 @@ describe.skipIf(!hasDb)('Rejection pipeline (RE-03 … RE-14)', () => {
       },
     });
     expect((await act(c.hr, `/interviews/${interview.id}/no-show`)).status).toBe(200);
+    const detail = await request(app).get(`/api/v1/applications/${gone.a.id}`).set('Cookie', c.hr);
+    expect(detail.body.data.allowedActions).toEqual(
+      expect.arrayContaining(['reinvite', 'reject_after_interview']),
+    );
     expect(
       (
         await act(c.hr, `/applications/${gone.a.id}/reject`, {

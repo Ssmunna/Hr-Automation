@@ -65,7 +65,9 @@ export interface ApplicationDetail {
   answers: { key: string; label: string; type: string; sensitive: boolean; value: unknown }[];
   cv: { name: string; mimeType: string; sizeBytes: number; url: string } | null;
   flags: { type: string; candidateName: string; applications: string[] }[];
-  allowedActions: ('hold' | 'release_hold' | 'withdraw' | 'reveal_nid')[];
+  allowedActions: (
+    'hold' | 'release_hold' | 'withdraw' | 'reveal_nid' | 'reinvite' | 'reject_after_interview'
+  )[];
 }
 export type HistoryItem = {
   at: string;

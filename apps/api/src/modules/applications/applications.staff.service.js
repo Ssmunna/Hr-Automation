@@ -150,6 +150,25 @@ export function createApplicationsStaffService(deps) {
     return out;
   }
 
+  /** After a no-show or with an expired booking link HR can invite again or reject (H-11b, H-17). */
+  async function followUpActions(ctx, app) {
+    const noShow =
+      app.status === 'ON_HOLD' &&
+      (await prisma.interview.count({ where: { applicationId: app.id, status: 'NO_SHOW' } })) > 0;
+    const expired =
+      ['INTERVIEW_INVITED', 'FINAL_INVITED'].includes(app.status) &&
+      (await prisma.interviewInvitation.count({
+        where: { applicationId: app.id, status: 'EXPIRED' },
+      })) > 0;
+    if (!noShow && !expired) return [];
+    return [
+      ...(can(ctx, 'slot.manage_any') ? ['reinvite'] : []),
+      ...(can(ctx, 'application.reject') && (noShow || app.status === 'INTERVIEW_INVITED')
+        ? ['reject_after_interview']
+        : []),
+    ];
+  }
+
   const row = (a, actions) => ({
     id: a.id,
     candidate: {
@@ -319,7 +338,7 @@ export function createApplicationsStaffService(deps) {
           candidateName: c.fullName,
           applications: c.applications.map((x) => x.circular.title),
         })),
-        allowedActions: allowedActions(ctx, app),
+        allowedActions: [...allowedActions(ctx, app), ...(await followUpActions(ctx, app))],
       };
     },
 
