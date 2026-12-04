@@ -126,7 +126,7 @@ model Circular {
   applications       Application[]
   shortlists         Shortlist[]
   leads              Lead[]
-  //@later slots              InterviewSlot[]
+  slots              InterviewSlot[]
 
   @@index([status, deadline])
   @@index([departmentId, status])
@@ -235,8 +235,8 @@ model Application {
   statusHistory  ApplicationStatusHistory[]
   shortlistItems ShortlistItem[]
   lead           Lead?
-  //@later invitations    InterviewInvitation[]
-  //@later interviews     Interview[]
+  invitations    InterviewInvitation[]
+  interviews     Interview[]
   //@later ceoDecisions   CeoDecision[]
   //@later offers         Offer[] // D2 P1
 

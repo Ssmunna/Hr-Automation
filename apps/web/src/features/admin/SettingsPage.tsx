@@ -45,6 +45,23 @@ export function SettingControl({
           className="w-28"
         />
       );
+    case 'numbers':
+      return (
+        <Input
+          {...common}
+          value={(value as number[]).join(', ')}
+          onChange={(e) =>
+            onChange(
+              e.target.value
+                .split(',')
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .map(Number),
+            )
+          }
+          className="w-40"
+        />
+      );
     case 'time':
       return (
         <Input

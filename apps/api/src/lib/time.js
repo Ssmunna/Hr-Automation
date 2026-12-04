@@ -30,6 +30,9 @@ export const dhakaDate = (instant = clock.now()) =>
 /** The instant Dhaka's calendar day starts (00:00 +06:00). */
 export const startOfDhakaDay = (isoDate) => new Date(`${isoDate}T00:00:00+06:00`);
 
+/** The instant of a Dhaka wall-clock date and time ('2026-12-08', '10:00'). */
+export const fromDhaka = (isoDate, hhmm) => new Date(`${isoDate}T${hhmm}:00+06:00`);
+
 export const addDays = (isoDate, n) =>
   new Date(Date.parse(`${isoDate}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 

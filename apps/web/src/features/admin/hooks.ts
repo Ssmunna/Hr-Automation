@@ -117,7 +117,7 @@ export interface SettingRow {
   key: string;
   group: string;
   label: string;
-  type: 'text' | 'number' | 'time' | 'range' | 'quiet' | 'weekdays' | 'readonly';
+  type: 'text' | 'number' | 'numbers' | 'time' | 'range' | 'quiet' | 'weekdays' | 'readonly';
   hint?: string;
   value: unknown;
   default: unknown;

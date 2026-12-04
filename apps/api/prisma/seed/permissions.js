@@ -27,7 +27,13 @@ export const PERMISSIONS = {
     'application.reveal_nid',
     'lead.view',
   ],
-  interview: ['slot.manage_own', 'interview.view', 'interview.feedback', 'interview.reschedule'],
+  interview: [
+    'slot.manage_own',
+    'slot.manage_any',
+    'interview.view',
+    'interview.feedback',
+    'interview.reschedule',
+  ],
   selection: ['selection.decide', 'offer.create', 'offer.view', 'offer.cancel'],
   onboarding: [
     'enrollment.view',

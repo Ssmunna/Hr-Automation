@@ -31,6 +31,7 @@ export const ROLES = [
       'application.hold',
       'application.reveal_nid',
       'lead.view',
+      'slot.manage_any',
       'interview.view',
       'interview.reschedule',
       'offer.view',

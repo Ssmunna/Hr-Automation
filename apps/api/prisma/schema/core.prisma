@@ -162,8 +162,8 @@ model OfficeLocation {
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   circulars  Circular[] // D1 P2
-  //@later slots      InterviewSlot[] // D1 P3
-  //@later interviews Interview[]     @relation("InterviewLocation")
+  slots      InterviewSlot[]
+  interviews Interview[]     @relation("InterviewLocation")
 
   @@map("office_locations")
 }
@@ -201,10 +201,10 @@ model User {
   statusChanges        ApplicationStatusHistory[] @relation("StatusHistoryActor")
   shortlistsDecided    Shortlist[]                @relation("ShortlistDecidedBy")
   shortlistItemsMarked ShortlistItem[]            @relation("ShortlistItemDecidedBy")
-  savedViews SavedView[]
-  //@later slotsOwned           InterviewSlot[]            @relation("SlotOwner")
-  //@later panelSeats           InterviewPanelMember[]     @relation("PanelMemberUser")
-  //@later feedbackGiven        InterviewFeedback[]        @relation("FeedbackReviewer")
+  savedViews           SavedView[]
+  slotsOwned           InterviewSlot[]            @relation("SlotOwner")
+  panelSeats           InterviewPanelMember[]     @relation("PanelMemberUser")
+  feedbackGiven        InterviewFeedback[]        @relation("FeedbackReviewer")
   //@later ceoDecisions         CeoDecision[]              @relation("CeoDecisionBy")
 
   // onboarding (D2 P1)
@@ -498,7 +498,7 @@ model FormSubmission {
   // the one business record this submission belongs to (D1 P2–P3)
   circular          Circular?          @relation("CircularAnswers")
   application       Application?       @relation("ApplicationAnswers")
-  //@later interviewFeedback InterviewFeedback? @relation("FeedbackAnswers")
+  interviewFeedback InterviewFeedback? @relation("FeedbackAnswers")
 
   @@index([subjectType, subjectId])
   @@index([versionId, submittedAt])

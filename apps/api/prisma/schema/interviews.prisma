@@ -1,0 +1,184 @@
+// =============================================================================
+// SAF · prisma/schema/interviews.prisma  (D1 · Phase 3, card H-10)
+// Interviewer slots, booking invitations, interviews (first and final round),
+// panel members, feedback with Like/Dislike, routing result.
+// Overlap exclusion and partial uniques: interviews-extras.sql.
+// =============================================================================
+
+enum InterviewRound {
+  FIRST // panel + tech reviewers
+  FINAL // with the CEO ("final interview")
+}
+
+enum InterviewMode {
+  ON_SITE // office location + map link
+  ONLINE // meeting link pasted by the slot owner
+}
+
+enum SlotStatus {
+  OPEN
+  BOOKED
+  CANCELLED
+}
+
+enum InvitationStatus {
+  OPEN // link sent, not booked yet (or booking cancelled by the candidate)
+  BOOKED
+  EXPIRED // window ended without a booking
+  REVOKED // application moved on (rejected, withdrawn, re-invited)
+}
+
+enum InterviewStatus {
+  BOOKED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED // this row was replaced by a new one (replaces_interview_id)
+}
+
+enum PanelRole {
+  OWNER // owns the slot
+  PANEL // added interviewer
+  TECH_REVIEWER // assigned tech reviewer on a tech circular
+}
+
+enum Verdict {
+  LIKE
+  DISLIKE
+}
+
+enum RoutingOutcome {
+  ALL_LIKE // → final interview invitation
+  SOME_LIKE // → CEO chooses
+  NONE_LIKE // → rejection after interview
+}
+
+/// Availability (Q17). Repeat weekly creates one row per occurrence sharing
+/// series_id, so a single occurrence can be cancelled.
+model InterviewSlot {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  ownerUserId      String         @map("owner_user_id") @db.Uuid
+  round            InterviewRound @default(FIRST)
+  startsAt         DateTime       @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime       @map("ends_at") @db.Timestamptz(3)
+  mode             InterviewMode
+  officeLocationId Int?           @map("office_location_id") // required for ON_SITE (CHECK)
+  meetingUrl       String?        @map("meeting_url") @db.VarChar(1000) // required for ONLINE (CHECK)
+  circularId       String?        @map("circular_id") @db.Uuid // null = any circular the owner is assigned to
+  seriesId         String?        @map("series_id") @db.Uuid
+  status           SlotStatus     @default(OPEN)
+  createdById      String         @map("created_by_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+
+  owner          User            @relation("SlotOwner", fields: [ownerUserId], references: [id])
+  officeLocation OfficeLocation? @relation(fields: [officeLocationId], references: [id])
+  circular       Circular?       @relation(fields: [circularId], references: [id])
+  interviews     Interview[]
+
+  @@index([ownerUserId, startsAt])
+  @@index([round, status, startsAt])
+  @@map("interview_slots")
+}
+
+/// One booking link per application per round. The candidate's token
+/// (action_tokens, purpose INTERVIEW_BOOKING) points at this row.
+model InterviewInvitation {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  applicationId  String           @map("application_id") @db.Uuid
+  round          InterviewRound
+  status         InvitationStatus @default(OPEN)
+  tokenId        String?          @map("token_id") @db.Uuid // action_tokens.id (polymorphic, no FK)
+  invitedAt      DateTime         @default(now()) @map("invited_at") @db.Timestamptz(3)
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(3) // invitedAt + settings.hiring.booking_window_days
+  reminderSentAt DateTime?        @map("reminder_sent_at") @db.Timestamptz(3) // the 48 h "not booked" reminder
+  bookedAt       DateTime?        @map("booked_at") @db.Timestamptz(3)
+  createdById    String?          @map("created_by_id") @db.Uuid // null = system (routing)
+
+  application Application @relation(fields: [applicationId], references: [id])
+  interviews  Interview[]
+
+  @@index([status, invitedAt])
+  @@map("interview_invitations")
+}
+
+model Interview {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  applicationId       String          @map("application_id") @db.Uuid
+  invitationId        String          @map("invitation_id") @db.Uuid
+  slotId              String          @map("slot_id") @db.Uuid
+  round               InterviewRound
+  status              InterviewStatus @default(BOOKED)
+  startsAt            DateTime        @map("starts_at") @db.Timestamptz(3) // copied from the slot
+  endsAt              DateTime        @map("ends_at") @db.Timestamptz(3)
+  mode                InterviewMode
+  officeLocationId    Int?            @map("office_location_id")
+  meetingUrl          String?         @map("meeting_url") @db.VarChar(1000)
+  bookedAt            DateTime        @default(now()) @map("booked_at") @db.Timestamptz(3)
+  bookedByType        ActorType       @default(CANDIDATE) @map("booked_by_type")
+  bookedByUserId      String?         @map("booked_by_user_id") @db.Uuid // HR booking on behalf of the candidate
+  replacesInterviewId String?         @unique @map("replaces_interview_id") @db.Uuid
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason        String?         @map("cancel_reason") @db.VarChar(1000)
+  completedAt         DateTime?       @map("completed_at") @db.Timestamptz(3)
+  noShowAt            DateTime?       @map("no_show_at") @db.Timestamptz(3)
+  noShowById          String?         @map("no_show_by_id") @db.Uuid
+  routingOutcome      RoutingOutcome? @map("routing_outcome")
+  routedAt            DateTime?       @map("routed_at") @db.Timestamptz(3)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application    Application            @relation(fields: [applicationId], references: [id])
+  invitation     InterviewInvitation    @relation(fields: [invitationId], references: [id])
+  slot           InterviewSlot          @relation(fields: [slotId], references: [id])
+  officeLocation OfficeLocation?        @relation("InterviewLocation", fields: [officeLocationId], references: [id])
+  replaces       Interview?             @relation("Reschedule", fields: [replacesInterviewId], references: [id])
+  replacedBy     Interview?             @relation("Reschedule")
+  panel          InterviewPanelMember[]
+  feedback       InterviewFeedback[]
+
+  @@index([applicationId, round])
+  @@index([status, startsAt])
+  @@map("interviews")
+}
+
+/// Who must give feedback for a FIRST-round interview: slot owner, added
+/// panel members and (tech circulars) the assigned tech reviewers. HR can
+/// excuse a member with a reason so routing is not blocked forever.
+model InterviewPanelMember {
+  interviewId   String    @map("interview_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  role          PanelRole
+  addedById     String?   @map("added_by_id") @db.Uuid
+  addedAt       DateTime  @default(now()) @map("added_at") @db.Timestamptz(3)
+  excusedAt     DateTime? @map("excused_at") @db.Timestamptz(3)
+  excusedById   String?   @map("excused_by_id") @db.Uuid
+  excusedReason String?   @map("excused_reason") @db.VarChar(500)
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  user      User      @relation("PanelMemberUser", fields: [userId], references: [id])
+
+  @@id([interviewId, userId])
+  @@index([userId])
+  @@map("interview_panel_members")
+}
+
+/// One feedback per reviewer per interview (Q18). Structured answers live in
+/// the feedback / tech-review form submission; verdict and reasoning are
+/// promoted to columns because routing and the CEO screen read them.
+model InterviewFeedback {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  interviewId    String    @map("interview_id") @db.Uuid
+  reviewerUserId String    @map("reviewer_user_id") @db.Uuid
+  role           PanelRole // TECH_REVIEWER → tech-review form; others → feedback form
+  submissionId   String    @unique @map("submission_id") @db.Uuid
+  verdict        Verdict
+  reasoning      String    @db.VarChar(4000)
+  submittedAt    DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  interview  Interview      @relation(fields: [interviewId], references: [id])
+  reviewer   User           @relation("FeedbackReviewer", fields: [reviewerUserId], references: [id])
+  submission FormSubmission @relation("FeedbackAnswers", fields: [submissionId], references: [id])
+
+  @@unique([interviewId, reviewerUserId])
+  @@map("interview_feedback")
+}

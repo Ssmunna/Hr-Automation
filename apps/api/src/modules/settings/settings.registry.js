@@ -6,7 +6,7 @@ const int = (min, max) => z.number().int().min(min).max(max);
 /**
  * Every setting key with its Zod schema and how the screen draws it. Defaults live in prisma/seed/settings.js;
  * an unknown key is refused, so a typo can never create a silent setting.
- * type: text | number | time | range | quiet | weekdays | readonly
+ * type: text | number | numbers | time | range | quiet | weekdays | readonly
  */
 const def = (group, label, type, schema, extra = {}) => ({ group, label, type, schema, ...extra });
 
@@ -77,6 +77,42 @@ export const SETTINGS_REGISTRY = {
     'number',
     int(60, 20160),
     { hint: 'If a candidate has not booked' },
+  ),
+  'hiring.slot_durations': def(
+    'Hiring',
+    'Interview lengths (minutes)',
+    'numbers',
+    z
+      .array(int(10, 240))
+      .min(1)
+      .max(6)
+      .refine((a) => new Set(a).size === a.length, 'List each length once'),
+    { hint: 'Choices when an interviewer adds a slot (default 30, 45, 60)' },
+  ),
+  'hiring.max_repeat_weeks': def('Hiring', 'Longest weekly repeat (weeks)', 'number', int(1, 26), {
+    hint: 'How far ahead one slot can be repeated',
+  }),
+  'hiring.booking_window_days': def(
+    'Hiring',
+    'Booking link valid for (days)',
+    'number',
+    int(1, 60),
+    {
+      hint: 'Candidates must book within this time',
+    },
+  ),
+  'hiring.min_booking_lead_hours': def(
+    'Hiring',
+    'Earliest bookable slot (hours ahead)',
+    'number',
+    int(0, 72),
+  ),
+  'hiring.reschedule_cutoff_hours': def(
+    'Hiring',
+    'Candidate can change a booking until (hours before)',
+    'number',
+    int(0, 72),
+    { hint: 'After this, the candidate is asked to contact HR' },
   ),
   'offer.send_delay_minutes': def(
     'Offers',
