@@ -186,3 +186,46 @@ registerEvent('routing.result', {
     actionUrl: 'https://saf.example/app/interviews/x',
   },
 });
+
+registerEvent('interview.booking_reminder', {
+  variables: (p, deps) => ({
+    candidate: { firstName: p.candidate.name.split(' ')[0] },
+    circular: { title: p.circularTitle },
+    book: { url: abs(deps, `/book/${p.token}`) },
+    expiresAt: p.expiresAt,
+  }),
+  sample: {
+    candidate: { firstName: 'Rafi' },
+    circular: { title: 'Backend Engineer' },
+    book: { url: 'https://saf.example/book/abc' },
+    expiresAt: '2026-12-14T04:00:00.000Z',
+  },
+  secret: ['book.url'],
+});
+
+registerEvent('interview.upcoming', {
+  variables: (p, deps) => ({
+    candidate: { firstName: p.candidate.name.split(' ')[0], fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    interview: {
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      mode: p.mode,
+      meetingUrl: p.meetingUrl ?? '',
+    },
+    location: { name: p.locationName ?? '', address: p.locationAddress ?? '' },
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { firstName: 'Rafi', fullName: 'Rafi Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    interview: {
+      startsAt: '2026-12-10T05:00:00.000Z',
+      endsAt: '2026-12-10T06:00:00.000Z',
+      mode: 'ON_SITE',
+      meetingUrl: '',
+    },
+    location: { name: 'Dhanmondi office', address: 'House 12, Road 5, Dhanmondi, Dhaka 1205' },
+    actionUrl: 'https://saf.example/app/interviews/x',
+  },
+});

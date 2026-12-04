@@ -4,6 +4,7 @@ import { circularsJobs } from '../modules/circulars/circulars.jobs.js';
 import { outboxJobs } from '../modules/outbox/outbox.jobs.js';
 import { schedulerJobs } from '../modules/scheduler/scheduler.jobs.js';
 import { remindersJobs } from '../modules/reminders/reminders.jobs.js';
+import { interviewJobs } from '../modules/interviews/interviews.jobs.js';
 import { maintenanceJobs } from '../modules/maintenance/maintenance.jobs.js';
 
 /** Every module's processors, keyed by queue then job name. Later modules add their factory here. */
@@ -14,6 +15,7 @@ const FACTORIES = [
   notificationsJobs,
   schedulerJobs,
   remindersJobs,
+  interviewJobs,
   maintenanceJobs,
 ];
 

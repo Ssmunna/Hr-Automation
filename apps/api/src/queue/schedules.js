@@ -25,6 +25,33 @@ export async function upsertSchedules({ queues, prisma }) {
     { pattern: `${m} ${h} * * *`, tz: TZ },
     { name: 'digest' },
   );
+  // Interview jobs (H-13). Hourly at different minutes so they never run together.
+  await q('reminders').upsertJobScheduler(
+    'interview-booking-reminders',
+    { pattern: '0 * * * *', tz: TZ },
+    { name: 'interview.booking_reminders' },
+  );
+  await q('reminders').upsertJobScheduler(
+    'interview-upcoming',
+    { pattern: '5 * * * *', tz: TZ },
+    { name: 'interview.upcoming' },
+  );
+  await q('reminders').upsertJobScheduler(
+    'interview-expire-invitations',
+    { pattern: '10 * * * *', tz: TZ },
+    { name: 'interview.expire_invitations' },
+  );
+  await q('reminders').upsertJobScheduler(
+    'interview-complete-sweep',
+    { every: 15 * 60 * 1000 },
+    { name: 'interview.complete_sweep' },
+  );
+  // A circular closes at the end of its deadline day (23:59 Dhaka), so shortly after midnight.
+  await q('maintenance').upsertJobScheduler(
+    'circulars-close-expired',
+    { pattern: '5 0 * * *', tz: TZ },
+    { name: 'circulars.close_expired' },
+  );
   await q('maintenance').upsertJobScheduler(
     'maintenance-tokens',
     { pattern: '0 3 * * *', tz: TZ },

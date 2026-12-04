@@ -112,6 +112,16 @@ const CONTENT = {
     html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for meeting our team for <b>{{circular.title}}</b>. We would like to invite you to a final interview with our CEO. Please choose a time:</p><p><a href="{{book.url}}">Book my final interview</a></p><p>The link works until {{formatDate expiresAt}}.</p>',
     text: 'Dear {{candidate.firstName}}, we would like to invite you to a final interview for {{circular.title}}. Book a time: {{book.url}} (valid until {{formatDate expiresAt}}).',
   },
+  'interview.booking_reminder': {
+    subject: 'Reminder: please book your interview for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>We have not heard from you yet about your interview for <b>{{circular.title}}</b>. Please choose a time:</p><p><a href="{{book.url}}">Book my interview</a></p><p>The link works until {{formatDate expiresAt}}.</p>',
+    text: 'Dear {{candidate.firstName}}, please book your interview for {{circular.title}}: {{book.url}} (valid until {{formatDate expiresAt}}).',
+  },
+  'interview.upcoming': {
+    subject: 'Interview tomorrow: {{circular.title}}',
+    html: '<p>A reminder: the interview for <b>{{circular.title}}</b> is tomorrow, {{formatDateTime interview.startsAt}} (Dhaka time), {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p>',
+    text: 'Reminder: the interview for {{circular.title}} is tomorrow, {{formatDateTime interview.startsAt}}, {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',
