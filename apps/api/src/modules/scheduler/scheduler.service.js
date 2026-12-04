@@ -122,15 +122,16 @@ export function createSchedulerService({ prisma, queues, logger }) {
       return find(id);
     },
 
-    async cancel(ctx, id, reason) {
+    async cancel(ctx, id, reason, { permissionCheck = true } = {}) {
       const { after } = await transition(ctx, id, {
         from: ['PENDING', 'ENQUEUED', 'ON_HOLD'],
         to: 'CANCELLED',
         action: 'cancel',
         reason,
+        permissionCheck,
         data: { cancelledAt: clock.now(), cancelReason: reason },
       });
-      await queues.remove(QUEUE, id);
+      await queues?.remove(QUEUE, id);
       return after;
     },
 
@@ -150,7 +151,7 @@ export function createSchedulerService({ prisma, queues, logger }) {
     async cancelFor(ctx, id, reason) {
       const action = await prisma.scheduledAction.findUnique({ where: { id } });
       if (!action || !['PENDING', 'ENQUEUED', 'ON_HOLD'].includes(action.status)) return null;
-      return this.cancel(ctx, id, reason).catch(() => null);
+      return this.cancel(ctx, id, reason, { permissionCheck: false }).catch(() => null);
     },
 
     /**

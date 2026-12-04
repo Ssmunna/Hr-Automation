@@ -1,4 +1,5 @@
 import { registerEvent } from '../notifications/events.registry.js';
+import { buildIcs } from '../../lib/ics.js';
 
 const abs = (deps, path) => `${deps.env.APP_URL}${path}`;
 
@@ -34,5 +35,117 @@ registerEvent('slots.needed', {
     shortlistedCount: 6,
     openSlots: 2,
     actionUrl: 'https://saf.example/app/availability',
+  },
+});
+
+// ---- booking confirmations -------------------------------------------------------------------------------------
+// The candidate's events carry the private manage link, so the panel gets its own events without it.
+
+const sampleInterview = {
+  candidate: { firstName: 'Rafi', fullName: 'Rafi Ahmed' },
+  circular: { title: 'Backend Engineer' },
+  interview: {
+    startsAt: '2026-12-10T05:00:00.000Z',
+    endsAt: '2026-12-10T06:00:00.000Z',
+    mode: 'ON_SITE',
+    meetingUrl: '',
+    round: 'FIRST',
+  },
+  location: {
+    name: 'Dhanmondi office',
+    address: 'House 12, Road 5, Dhanmondi, Dhaka 1205',
+    mapUrl: 'https://maps.example/x',
+  },
+  previous: { startsAt: '2026-12-09T05:00:00.000Z' },
+  cancelledBy: 'HR',
+  reason: 'The panel is not available',
+  ics: { uid: 'invitation-1', method: 'REQUEST', sequence: 0 },
+};
+
+const vars = (p, method) => ({
+  candidate: { firstName: p.candidate.name.split(' ')[0], fullName: p.candidate.name },
+  circular: { title: p.circularTitle },
+  interview: {
+    startsAt: p.startsAt,
+    endsAt: p.endsAt,
+    mode: p.mode,
+    meetingUrl: p.meetingUrl ?? '',
+    round: p.round,
+  },
+  location: {
+    name: p.locationName ?? '',
+    address: p.locationAddress ?? '',
+    mapUrl: p.locationMapUrl ?? '',
+  },
+  previous: { startsAt: p.previousStartsAt ?? p.startsAt },
+  cancelledBy: p.cancelledBy ?? '',
+  reason: p.reason ?? '',
+  ics: { uid: p.invitationId, method, sequence: p.sequence ?? 0 },
+});
+
+const attachments = (v) => [
+  {
+    filename: 'invite.ics',
+    contentType: `text/calendar; method=${v.ics.method}; charset=utf-8`,
+    content: buildIcs({
+      uid: v.ics.uid,
+      method: v.ics.method,
+      sequence: v.ics.sequence,
+      startsAt: v.interview.startsAt,
+      endsAt: v.interview.endsAt,
+      summary: `Interview: ${v.circular.title}`,
+      description: `${v.candidate.fullName} · ${v.circular.title}`,
+      location:
+        v.interview.mode === 'ONLINE'
+          ? v.interview.meetingUrl
+          : [v.location.name, v.location.address].filter(Boolean).join(', '),
+      url: v.interview.mode === 'ONLINE' ? v.interview.meetingUrl : v.location.mapUrl,
+    }),
+  },
+];
+
+for (const [key, method, withLink] of [
+  ['interview.booked', 'REQUEST', true],
+  ['interview.rescheduled', 'REQUEST', true],
+  ['interview.panel_booked', 'REQUEST', false],
+  ['interview.panel_rescheduled', 'REQUEST', false],
+  ['interview.panel_cancelled', 'CANCEL', false],
+]) {
+  registerEvent(key, {
+    variables: (p, deps) => ({
+      ...vars(p, method),
+      ...(withLink ? { manage: { url: abs(deps, `/book/${p.token}/manage`) } } : {}),
+      ...(key.startsWith('interview.panel') ? { actionUrl: abs(deps, p.actionUrl) } : {}),
+    }),
+    sample: {
+      ...sampleInterview,
+      ics: { ...sampleInterview.ics, method },
+      ...(withLink ? { manage: { url: 'https://saf.example/book/abc/manage' } } : {}),
+      ...(key.startsWith('interview.panel')
+        ? { actionUrl: 'https://saf.example/app/interviews/x' }
+        : {}),
+    },
+    secret: withLink ? ['manage.url'] : [],
+    // The calendar file is rebuilt from the stored variables when the email is sent.
+    attachments: (v) => attachments(v),
+  });
+}
+// Candidate cancellation emails (HR cancelled) also carry a CANCEL calendar file.
+registerEvent('interview.cancelled', {
+  variables: (p) => vars(p, 'CANCEL'),
+  sample: { ...sampleInterview, ics: { ...sampleInterview.ics, method: 'CANCEL' } },
+  attachments: (v) => attachments(v),
+});
+
+registerEvent('interview.feedback_requested', {
+  variables: (p, deps) => ({
+    candidate: { fullName: p.candidate.name },
+    circular: { title: p.circularTitle },
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    candidate: { fullName: 'Rafi Ahmed' },
+    circular: { title: 'Backend Engineer' },
+    actionUrl: 'https://saf.example/app/interviews/x/feedback',
   },
 });

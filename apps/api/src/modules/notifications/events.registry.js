@@ -6,6 +6,7 @@ import { AppError } from '../../lib/errors.js';
  *   variables(payload, deps) → the template variables (without the globals)
  *   sample                   → example variables; the allowed `{{paths}}` are exactly the paths found in it
  *   secret                   → variable paths holding a secret link, wiped once the message is sent
+ *   attachments(variables, notification) → email attachments [{ filename, content, contentType }] (optional)
  * Each phase registers its own events next to the code that emits them.
  */
 const registry = new Map();

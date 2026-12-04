@@ -30,7 +30,12 @@ const rows = [
   ['slots.needed', 'More interview slots needed', 'INTERVIEW', 'PANEL:EAT', 'HR:A'],
   ['interview.invited', 'Interview invitation', 'INTERVIEW', 'CANDIDATE:EW'],
   ['interview.booking_reminder', 'Interview booking reminder', 'INTERVIEW', 'CANDIDATE:EW'],
-  ['interview.booked', 'Interview booked', 'INTERVIEW', 'CANDIDATE:EW', 'PANEL:EAT'],
+  ['interview.booked', 'Interview booked', 'INTERVIEW', 'CANDIDATE:EW'],
+  ['interview.rescheduled', 'Interview rescheduled', 'INTERVIEW', 'CANDIDATE:EW'],
+  ['interview.cancelled', 'Interview cancelled by HR', 'INTERVIEW', 'CANDIDATE:E'],
+  ['interview.panel_booked', 'Interview booked (panel)', 'INTERVIEW', 'PANEL:EAT'],
+  ['interview.panel_rescheduled', 'Interview rescheduled (panel)', 'INTERVIEW', 'PANEL:EAT'],
+  ['interview.panel_cancelled', 'Interview cancelled (panel)', 'INTERVIEW', 'PANEL:EAT'],
   ['interview.upcoming', 'Interview tomorrow', 'INTERVIEW', 'CANDIDATE:EW', 'PANEL:AT'],
   ['interview.feedback_requested', 'Interview feedback requested', 'INTERVIEW', 'PANEL:EAT'],
   [

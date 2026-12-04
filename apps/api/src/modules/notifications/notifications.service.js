@@ -93,7 +93,7 @@ export function createNotificationsService(deps) {
     }
   }
 
-  async function deliver(n, rendered) {
+  async function deliver(n, rendered, attachments = []) {
     if (n.channel === 'IN_APP') return { providerMessageId: null };
     const adapter = channels[n.channel];
     if (!adapter) throw new PermanentError(`No adapter for ${n.channel}`);
@@ -103,6 +103,7 @@ export function createNotificationsService(deps) {
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
+        attachments,
       });
     if (n.channel === 'TELEGRAM') return adapter.send({ chatId: n.toAddress, text: rendered.text });
     return adapter.send({ to: n.toAddress, ...rendered.whatsapp });
@@ -267,7 +268,9 @@ export function createNotificationsService(deps) {
 
       try {
         await gate(n.channel);
-        const result = await deliver(n, rendered);
+        const attachments =
+          n.channel === 'EMAIL' ? ((await reg?.attachments?.(n.variables, n)) ?? []) : [];
+        const result = await deliver(n, rendered, attachments);
         await prisma.$transaction([
           prisma.notificationAttempt.create({
             data: {

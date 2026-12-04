@@ -43,6 +43,8 @@ import { slotsRouter } from './modules/interviews/slots.routes.js';
 import { createSlotsService } from './modules/interviews/slots.service.js';
 import { shortlistsRouter } from './modules/shortlists/shortlists.routes.js';
 import { createShortlistsService } from './modules/shortlists/shortlists.service.js';
+import { bookingRouter } from './modules/interviews/booking.routes.js';
+import { createBookingService } from './modules/interviews/booking.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -65,6 +67,7 @@ export function buildRoutes(deps) {
   router.use(applicationsStaffRouter(createApplicationsStaffService(deps)));
   router.use(sortingRouter(createSortingService(deps)));
   router.use(shortlistsRouter(createShortlistsService(deps), deps));
+  router.use(bookingRouter(createBookingService(deps), deps));
   router.use(slotsRouter(createSlotsService(deps)));
   router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));

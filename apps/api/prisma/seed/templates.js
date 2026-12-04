@@ -62,6 +62,41 @@ const CONTENT = {
     html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for meeting our team for {{circular.title}}. After careful consideration we have decided not to move forward.</p><p>We wish you every success.</p><p>{{company.name}}</p>',
     text: 'Dear {{candidate.firstName}}, Thank you for meeting our team for {{circular.title}}. After careful consideration we have decided not to move forward. We wish you every success. {{company.name}}',
   },
+  'interview.booked': {
+    subject: 'Interview confirmed: {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Your interview for <b>{{circular.title}}</b> is confirmed for <b>{{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time)</b>, {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p><p>A calendar file is attached. Need to change it? <a href="{{manage.url}}">Reschedule or cancel</a> up to 12 hours before.</p>',
+    text: 'Dear {{candidate.firstName}}, your interview for {{circular.title}} is confirmed: {{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time). Change it here: {{manage.url}}',
+  },
+  'interview.rescheduled': {
+    subject: 'Interview rescheduled: {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Your interview for <b>{{circular.title}}</b> moved from {{formatDateTime previous.startsAt}} to <b>{{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time)</b>, {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p><p>A new calendar file is attached. <a href="{{manage.url}}">Manage my booking</a></p>',
+    text: 'Dear {{candidate.firstName}}, your interview for {{circular.title}} moved to {{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time). Manage: {{manage.url}}',
+  },
+  'interview.cancelled': {
+    subject: 'Interview cancelled: {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Your interview for <b>{{circular.title}}</b> on {{formatDateTime interview.startsAt}} has been cancelled by our HR team. We will contact you about a new time.</p>',
+    text: 'Dear {{candidate.firstName}}, your interview for {{circular.title}} on {{formatDateTime interview.startsAt}} was cancelled by HR. We will contact you.',
+  },
+  'interview.panel_booked': {
+    subject: 'Interview booked: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p><b>{{candidate.fullName}}</b> booked an interview for <b>{{circular.title}}</b>: {{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time), {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p><p><a href="{{actionUrl}}">Open the interview</a></p>',
+    text: '{{candidate.fullName}} booked {{circular.title}}: {{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time). {{actionUrl}}',
+  },
+  'interview.panel_rescheduled': {
+    subject: 'Interview moved: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p><b>{{candidate.fullName}}</b> moved the interview from {{formatDateTime previous.startsAt}} to <b>{{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time)</b>, {{#if location.name}}at {{location.name}}, {{location.address}}{{else}}online: {{interview.meetingUrl}}{{/if}}.</p><p><a href="{{actionUrl}}">Open the interview</a></p>',
+    text: '{{candidate.fullName}} moved the interview to {{formatDateTime interview.startsAt}} to {{formatDateTime interview.endsAt}} (Dhaka time). {{actionUrl}}',
+  },
+  'interview.panel_cancelled': {
+    subject: 'Interview cancelled: {{candidate.fullName}} ({{circular.title}})',
+    html: '<p>The interview with <b>{{candidate.fullName}}</b> on {{formatDateTime interview.startsAt}} was cancelled ({{cancelledBy}}). Reason: {{reason}}.</p>',
+    text: 'Interview with {{candidate.fullName}} on {{formatDateTime interview.startsAt}} was cancelled ({{cancelledBy}}): {{reason}}.',
+  },
+  'interview.feedback_requested': {
+    subject: 'Please give feedback: {{candidate.fullName}}',
+    html: '<p>Your interview with <b>{{candidate.fullName}}</b> for {{circular.title}} is over. Please give your feedback.</p><p><a href="{{actionUrl}}">Give feedback</a></p>',
+    text: 'Please give feedback on {{candidate.fullName}} ({{circular.title}}): {{actionUrl}}',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',

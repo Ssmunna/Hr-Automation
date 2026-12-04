@@ -119,12 +119,11 @@ export function createCircularsService(deps) {
   async function nextCode(tx) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('circular-code'))`;
     const year = dhakaDate(clock.now()).slice(0, 4);
-    const last = await tx.circular.findFirst({
-      where: { code: { startsWith: `CIR-${year}-` } },
-      orderBy: { code: 'desc' },
-      select: { code: true },
-    });
-    const n = last ? Number(last.code.split('-')[2]) + 1 : 1;
+    // Numeric max: as text, CIR-2026-1000 sorts before CIR-2026-999 and the next code would repeat.
+    const [{ last }] = await tx.$queryRaw`
+      SELECT COALESCE(MAX(split_part(code, '-', 3)::int), 0)::int AS last
+      FROM circulars WHERE code LIKE ${`CIR-${year}-%`}`;
+    const n = last + 1;
     return `CIR-${year}-${String(n).padStart(3, '0')}`;
   }
 

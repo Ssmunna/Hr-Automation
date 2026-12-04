@@ -53,5 +53,5 @@ export async function inviteToBook(tx, ctx, { application, candidate, circular, 
       expiresAt: expiresAt.toISOString(),
     },
   );
-  return invitation;
+  return { invitation, token };
 }
