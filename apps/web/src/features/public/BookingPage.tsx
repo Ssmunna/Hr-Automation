@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
@@ -329,6 +329,7 @@ export function BookingPage() {
 
 export function ManageBookingPage() {
   const { token = '' } = useParams();
+  const navigate = useNavigate();
   const q = useBooking(token);
   const act = useTakenAware(token);
   const [choice, setChoice] = useState<'change' | 'cancel'>('change');
@@ -392,7 +393,7 @@ export function ManageBookingPage() {
             busy={act.busy}
             confirmLabel="Confirm new time"
             onConfirm={async (s) => {
-              if (await act.run('/reschedule', { slotId: s.id })) setStep('choose');
+              if (await act.run('/reschedule', { slotId: s.id })) navigate(`/book/${token}`); // the confirmation page, with the new time
             }}
           />
           <Button variant="ghost" className="mt-3" onClick={() => setStep('choose')}>

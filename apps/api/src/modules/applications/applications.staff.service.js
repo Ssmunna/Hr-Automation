@@ -544,7 +544,16 @@ export function createApplicationsStaffService(deps) {
           where: { applicationId: id, toStatus: 'ON_HOLD' },
           orderBy: { createdAt: 'desc' },
         });
-        if (!HOLDABLE.includes(cameFrom?.fromStatus))
+        // A reopened rejection went REJECTED → ON_HOLD: what matters is where it stood before it was rejected.
+        let origin = cameFrom?.fromStatus;
+        if (origin === 'REJECTED') {
+          const rejected = await tx.applicationStatusHistory.findFirst({
+            where: { applicationId: id, toStatus: 'REJECTED' },
+            orderBy: { createdAt: 'desc' },
+          });
+          origin = rejected?.fromStatus;
+        }
+        if (!HOLDABLE.includes(origin))
           throw new AppError(
             'INVALID_STATE',
             'This hold came from a later stage. Re-invite the candidate instead.',

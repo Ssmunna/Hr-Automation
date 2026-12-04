@@ -51,6 +51,8 @@ export async function inviteToBook(tx, ctx, { application, candidate, circular, 
       departmentName: circular.department?.name ?? '',
       token,
       expiresAt: expiresAt.toISOString(),
+      // A second invitation (re-invite) is a new message, not a repeat of the first.
+      discriminator: invitation.id,
     },
   );
   if (round === 'FINAL') await warnIfNoFinalSlots(tx, circular, expiresAt);

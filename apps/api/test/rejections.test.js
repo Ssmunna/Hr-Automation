@@ -393,6 +393,24 @@ describe.skipIf(!hasDb)('Rejection pipeline (RE-03 … RE-14)', () => {
     ).toBe(0);
   });
 
+  it('RE-08b: a reopened "not shortlisted" application can be released back to the sorting queue', async () => {
+    const j = await job();
+    const a = await application(j, 'Second Look');
+    await rejectNow(a.id, 'NOT_SHORTLISTED');
+    expect(
+      (await act(c.hr, `/applications/${a.id}/reopen`, { reason: 'Sorter was too strict' })).status,
+    ).toBe(200);
+    const release = await act(c.hr, `/applications/${a.id}/release-hold`, {});
+    expect(release.status).toBe(200);
+    expect((await row(a.id)).status).toBe('APPLIED');
+    // one that was rejected after an interview still has to be re-invited instead
+    const later = await application(j, 'Later Stage');
+    await prisma.application.update({ where: { id: later.id }, data: { status: 'INTERVIEWED' } });
+    await rejectNow(later.id, 'AFTER_INTERVIEW');
+    await act(c.hr, `/applications/${later.id}/reopen`, { reason: 'Second look needed' });
+    expect((await act(c.hr, `/applications/${later.id}/release-hold`, {})).status).toBe(409);
+  });
+
   it('RE-10: after a reopen the same stage can be rejected again with a fresh key', async () => {
     const j = await job();
     const a = await application(j, 'Twice Rejected');

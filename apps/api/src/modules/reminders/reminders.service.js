@@ -139,6 +139,8 @@ export function createRemindersService({ prisma }) {
             {
               userId,
               date: today,
+              // One message per person per day: without this the second day's digest looked like a repeat of the first.
+              discriminator: today,
               items: items.map(({ title, actionUrl, remindCount }) => ({
                 title,
                 actionUrl,

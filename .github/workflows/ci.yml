@@ -37,3 +37,20 @@ jobs:
       - run: pnpm --filter @saf/api db:seed
       - run: pnpm test
       - run: pnpm --filter @saf/web build
+      - name: End-to-end tests (real browser, fake clock and mailbox)
+        run: |
+          psql postgresql://postgres:test@127.0.0.1:5432/postgres -c 'CREATE DATABASE saf_e2e'
+          pnpm --filter @saf/e2e exec playwright install --with-deps chromium
+          pnpm --filter @saf/e2e e2e
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/saf_e2e
+          E2E_REDIS_URL: redis://127.0.0.1:6379/1
+      - name: Keep the end-to-end report when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 7
