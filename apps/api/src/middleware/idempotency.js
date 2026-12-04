@@ -49,26 +49,26 @@ export const idempotent =
       );
 
     const json = res.json.bind(res);
+    // The record is saved before the response goes out, so a client that retries at once finds it (no "in progress" 409).
     res.json = (body) => {
-      if (res.statusCode < 500) {
-        prisma.idempotencyRecord
-          .create({
-            data: {
-              key,
-              userId: req.ctx.userId,
-              method: req.method,
-              path: req.originalUrl.split('?')[0].slice(0, 300),
-              requestHash,
-              statusCode: res.statusCode,
-              responseBody: body ?? {},
-            },
-          })
-          .catch(() => {})
-          .finally(() => redis.del(`idem:${key}`));
-      } else {
-        redis.del(`idem:${key}`);
-      }
-      return json(body);
+      const store =
+        res.statusCode < 500
+          ? prisma.idempotencyRecord
+              .create({
+                data: {
+                  key,
+                  userId: req.ctx.userId,
+                  method: req.method,
+                  path: req.originalUrl.split('?')[0].slice(0, 300),
+                  requestHash,
+                  statusCode: res.statusCode,
+                  responseBody: body ?? {},
+                },
+              })
+              .catch(() => {})
+          : Promise.resolve();
+      store.finally(() => redis.del(`idem:${key}`)).finally(() => json(body));
+      return res;
     };
     next();
   };
