@@ -22,6 +22,46 @@ const CONTENT = {
     html: '<p>A shortlist for <b>{{circular.title}}</b> is ready: {{shortlistedCount}} shortlisted, {{notShortlistedCount}} not shortlisted.</p><p><a href="{{actionUrl}}">Review and approve</a></p>',
     text: 'Shortlist for "{{circular.title}}": {{shortlistedCount}} shortlisted, {{notShortlistedCount}} not. Review: {{actionUrl}}',
   },
+  'interview.invited': {
+    subject: 'Please book your interview: {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for applying for <b>{{circular.title}}</b> ({{department.name}}). We would like to meet you. Please choose a time that suits you:</p><p><a href="{{book.url}}">Book my interview</a></p><p>The link works until {{formatDate expiresAt}}.</p>',
+    text: 'Dear {{candidate.firstName}}, we would like to interview you for {{circular.title}}. Book a time: {{book.url}} (valid until {{formatDate expiresAt}}).',
+  },
+  'shortlist.approved': {
+    subject: 'Shortlist approved: {{circular.title}}',
+    html: '<p>{{approvedBy.name}} approved your shortlist for <b>{{circular.title}}</b>: {{invitedCount}} invited to interview, {{rejectedCount}} not taken forward.</p>',
+    text: '{{approvedBy.name}} approved the shortlist for "{{circular.title}}": {{invitedCount}} invited, {{rejectedCount}} not taken forward.',
+  },
+  'shortlist.returned': {
+    subject: 'Shortlist returned: {{circular.title}}',
+    html: '<p>{{returnedBy.name}} sent the shortlist for <b>{{circular.title}}</b> back:</p><blockquote>{{comment}}</blockquote><p><a href="{{actionUrl}}">Fix and submit again</a></p>',
+    text: '{{returnedBy.name}} returned the shortlist for "{{circular.title}}": {{comment}} {{actionUrl}}',
+  },
+  'slots.needed': {
+    subject: 'More interview slots needed: {{circular.title}}',
+    html: '<p>{{shortlistedCount}} candidates were shortlisted for <b>{{circular.title}}</b>, but only {{openSlots}} open interview slot(s) are available.</p><p><a href="{{actionUrl}}">Add slots</a></p>',
+    text: '{{shortlistedCount}} shortlisted for "{{circular.title}}", only {{openSlots}} open slot(s). Add slots: {{actionUrl}}',
+  },
+  'rejection.not_shortlisted': {
+    subject: 'Your application for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for your interest in the {{circular.title}} position. After careful review we have decided to move forward with other candidates.</p><p>We wish you every success.</p><p>{{company.name}}</p>',
+    text: 'Dear {{candidate.firstName}}, Thank you for your interest in the {{circular.title}} position. After careful review we have decided to move forward with other candidates. We wish you every success. {{company.name}}',
+  },
+  'rejection.after_interview': {
+    subject: 'Your application for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for taking the time to interview with us for {{circular.title}}. After careful consideration we will not be moving forward with your application.</p><p>We wish you every success.</p><p>{{company.name}}</p>',
+    text: 'Dear {{candidate.firstName}}, Thank you for taking the time to interview with us for {{circular.title}}. After careful consideration we will not be moving forward with your application. We wish you every success. {{company.name}}',
+  },
+  'rejection.ceo_declined_interview': {
+    subject: 'Your application for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for your interest in {{circular.title}}. We will not be moving forward with your application at this time.</p><p>We wish you every success.</p><p>{{company.name}}</p>',
+    text: 'Dear {{candidate.firstName}}, Thank you for your interest in {{circular.title}}. We will not be moving forward with your application at this time. We wish you every success. {{company.name}}',
+  },
+  'rejection.after_ceo': {
+    subject: 'Your application for {{circular.title}}',
+    html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for meeting our team for {{circular.title}}. After careful consideration we have decided not to move forward.</p><p>We wish you every success.</p><p>{{company.name}}</p>',
+    text: 'Dear {{candidate.firstName}}, Thank you for meeting our team for {{circular.title}}. After careful consideration we have decided not to move forward. We wish you every success. {{company.name}}',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',

@@ -41,6 +41,8 @@ import { sortingRouter } from './modules/shortlists/sorting.routes.js';
 import { createSortingService } from './modules/shortlists/sorting.service.js';
 import { slotsRouter } from './modules/interviews/slots.routes.js';
 import { createSlotsService } from './modules/interviews/slots.service.js';
+import { shortlistsRouter } from './modules/shortlists/shortlists.routes.js';
+import { createShortlistsService } from './modules/shortlists/shortlists.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -62,6 +64,7 @@ export function buildRoutes(deps) {
   router.use(circularsRouter(createCircularsService(deps), deps));
   router.use(applicationsStaffRouter(createApplicationsStaffService(deps)));
   router.use(sortingRouter(createSortingService(deps)));
+  router.use(shortlistsRouter(createShortlistsService(deps), deps));
   router.use(slotsRouter(createSlotsService(deps)));
   router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));
