@@ -7,6 +7,7 @@ import { issueToken, sha256 } from '../../lib/tokens.js';
 import { createUploadToken } from '../../lib/signedLink.js';
 import { audit } from '../audit/audit.service.js';
 import { createSubmissionsService } from '../forms/submissions.service.js';
+import { resolveApplicationFormVersion } from './application-form.js';
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -50,27 +51,7 @@ export function createApplicationsService(deps) {
   const today = () => new Date(dhakaDate(clock.now()));
 
   /** Application form of a circular: its own choice, else the department variant, else the default. */
-  async function formFor(tx, circular) {
-    const dept = await tx.department.findUnique({
-      where: { id: circular.departmentId },
-      select: { code: true },
-    });
-    const keys = [`application.${dept.code.toLowerCase()}`, 'application.default'];
-    const candidates = circular.applicationFormId
-      ? await tx.formDefinition.findMany({
-          where: { id: circular.applicationFormId, deletedAt: null },
-        })
-      : await tx.formDefinition.findMany({ where: { key: { in: keys }, deletedAt: null } });
-    const chosen = circular.applicationFormId
-      ? candidates[0]
-      : keys.map((k) => candidates.find((c) => c.key === k)).find(Boolean);
-    const version =
-      chosen &&
-      (await tx.formVersion.findFirst({ where: { formId: chosen.id, status: 'PUBLISHED' } }));
-    if (!version)
-      throw new AppError('INVALID_STATE', 'The application form is not available right now');
-    return version;
-  }
+  const formFor = resolveApplicationFormVersion;
 
   async function openCircular(tx, slug) {
     const c = await tx.circular.findFirst({

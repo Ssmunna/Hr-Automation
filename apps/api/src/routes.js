@@ -33,6 +33,10 @@ import { publicJobsRouter } from './modules/public-jobs/public-jobs.routes.js';
 import { createPublicJobsService } from './modules/public-jobs/public-jobs.service.js';
 import { publicApplicationsRouter } from './modules/applications/applications.routes.js';
 import { createApplicationsService } from './modules/applications/applications.service.js';
+import { applicationsStaffRouter } from './modules/applications/applications.staff.routes.js';
+import { createApplicationsStaffService } from './modules/applications/applications.staff.service.js';
+import { savedViewsRouter } from './modules/saved-views/saved-views.routes.js';
+import { createSavedViewsService } from './modules/saved-views/saved-views.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -52,6 +56,8 @@ export function buildRoutes(deps) {
   router.use(templatesRouter(createTemplatesService(deps)));
   router.use(formsRouter(createFormsService(deps)));
   router.use(circularsRouter(createCircularsService(deps), deps));
+  router.use(applicationsStaffRouter(createApplicationsStaffService(deps)));
+  router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));
   router.use(
     publicApplicationsRouter(

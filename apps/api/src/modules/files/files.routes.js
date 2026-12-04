@@ -10,7 +10,7 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_BYTES, files: 1 },
 });
 const idParam = z.object({ id: z.uuid() });
-const downloadQuery = z.object({ t: z.string().min(10) });
+const downloadQuery = z.object({ t: z.string().min(10), inline: z.enum(['1']).optional() });
 
 export function filesRouter(service) {
   const router = Router();
@@ -42,9 +42,11 @@ export function filesRouter(service) {
       const { file, stream } = await service.open(req.ctx, req.valid.query.t);
       res.setHeader('Content-Type', file.mimeType);
       res.setHeader('Content-Length', String(file.sizeBytes));
+      // PDFs can open in the page viewer (?inline=1); everything else is always a download.
+      const inline = req.valid.query.inline === '1' && file.mimeType === 'application/pdf';
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+        `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
       );
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'private, no-store');

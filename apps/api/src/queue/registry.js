@@ -1,4 +1,5 @@
 import { notificationsJobs } from '../modules/notifications/notifications.jobs.js';
+import { applicationsJobs } from '../modules/applications/applications.jobs.js';
 import { circularsJobs } from '../modules/circulars/circulars.jobs.js';
 import { outboxJobs } from '../modules/outbox/outbox.jobs.js';
 import { schedulerJobs } from '../modules/scheduler/scheduler.jobs.js';

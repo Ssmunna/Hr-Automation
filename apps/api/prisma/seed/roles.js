@@ -28,6 +28,8 @@ export const ROLES = [
       'application.sort',
       'shortlist.approve',
       'application.reject',
+      'application.hold',
+      'application.reveal_nid',
       'lead.view',
       'interview.view',
       'interview.reschedule',
@@ -96,6 +98,7 @@ export const ROLES = [
       'circular.close',
       'circular.view',
       'application.view',
+      'application.hold',
       'lead.view',
       'slot.manage_own',
       'interview.view',
@@ -110,7 +113,7 @@ export const ROLES = [
     name: 'CV sorter',
     scope: 'DEPARTMENT',
     description: 'Eligible to be assigned to sort CVs.',
-    permissions: ['circular.view', 'application.view', 'application.sort', ...SELF],
+    permissions: ['circular.view', 'application.sort', ...SELF],
   },
   {
     key: 'INTERVIEWER',
@@ -118,7 +121,6 @@ export const ROLES = [
     scope: 'DEPARTMENT',
     description: 'Owns slots; eligible for interview panels.',
     permissions: [
-      'application.view',
       'slot.manage_own',
       'interview.view',
       'interview.feedback',
@@ -131,13 +133,7 @@ export const ROLES = [
     name: 'Tech reviewer',
     scope: 'GLOBAL',
     description: 'Eligible to review tech candidates.',
-    permissions: [
-      'application.view',
-      'slot.manage_own',
-      'interview.view',
-      'interview.feedback',
-      ...SELF,
-    ],
+    permissions: ['slot.manage_own', 'interview.view', 'interview.feedback', ...SELF],
   },
   {
     key: 'MARKETING',

@@ -23,6 +23,8 @@ export const PERMISSIONS = {
     'application.sort',
     'shortlist.approve',
     'application.reject',
+    'application.hold',
+    'application.reveal_nid',
     'lead.view',
   ],
   interview: ['slot.manage_own', 'interview.view', 'interview.feedback', 'interview.reschedule'],

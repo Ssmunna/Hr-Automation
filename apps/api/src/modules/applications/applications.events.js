@@ -29,3 +29,16 @@ registerEvent('application.status_link_resent', {
   },
   secret: ['status.url'],
 });
+
+registerEvent('export.ready', {
+  variables: (p, deps) => ({
+    export: { name: p.name, rows: p.rows, url: `${deps.env.APP_URL}${p.actionUrl}` },
+  }),
+  sample: {
+    export: {
+      name: 'applications-2026-12-07.csv',
+      rows: 42,
+      url: 'https://saf.example/app/downloads/x',
+    },
+  },
+});

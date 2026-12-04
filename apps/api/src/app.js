@@ -29,7 +29,7 @@ export function buildApp(deps) {
         directives: {
           defaultSrc: ["'self'"],
           imgSrc: ["'self'", 'data:'],
-          frameAncestors: ["'none'"],
+          frameAncestors: ["'self'"],
         },
       },
     }),

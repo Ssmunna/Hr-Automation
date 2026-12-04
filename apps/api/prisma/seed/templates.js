@@ -17,6 +17,11 @@ export const LAYOUT_EMAIL = {
 
 // Real wording for the events that already exist in code. Every {{path}} is checked against the event's variables on publish.
 const CONTENT = {
+  'export.ready': {
+    subject: 'Your export is ready',
+    html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',
+    text: 'Your export {{export.name}} ({{export.rows}} rows) is ready. Download it from your inbox link.',
+  },
   'application.received': {
     subject: 'We received your application for {{circular.title}}',
     html: '<p>Dear {{candidate.firstName}},</p><p>Thank you for applying for <b>{{circular.title}}</b> ({{department.name}}) at {{company.name}}. We received your application on {{formatDate appliedAt}}.</p><p>You can follow its progress, or fix a mistake until we start reviewing, on your status page:</p><p><a href="{{status.url}}">Open my status page</a></p><p>Please keep this email. The link is personal.</p>',
