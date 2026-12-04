@@ -73,7 +73,7 @@ test('E2E-11 HR adds a form field and rewrites the rejection email; old records 
   await mobile.close();
   const after = { name: 'New Form Person', email: `newform.${RUN}@example.test` };
   await applyViaApi(circular.slug, after, {
-    portfolio_website: 'https://portfolio.example.test/newform',
+    [KEY]: 'https://portfolio.example.test/newform',
   });
   const newApp = (await applicationsOf(hr, circular.id))[after.email];
 
@@ -82,7 +82,7 @@ test('E2E-11 HR adds a form field and rewrites the rejection email; old records 
   await expect(page.getByText('https://portfolio.example.test/newform')).toHaveCount(0);
   await expect(page.getByText(FIELD)).toHaveCount(0);
   await page.goto(`/app/applications/${newApp.id}`);
-  await expect(page.getByText(/Portfolio website/).first()).toBeVisible();
+  await expect(page.getByText(FIELD)).toBeVisible();
   await expect(page.getByText('https://portfolio.example.test/newform')).toBeVisible();
 
   // HR rewrites the "not shortlisted" email. An unknown variable blocks publishing; fixing it unblocks it.
