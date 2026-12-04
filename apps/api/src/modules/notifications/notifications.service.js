@@ -162,7 +162,10 @@ export function createNotificationsService(deps) {
                   recipientUserId: r.userId ?? null,
                   recipientCandidateId: r.candidateId ?? null,
                   toAddress:
-                    rule.channel === 'IN_APP' ? null : (addressFor(rule.channel, r) ?? null),
+                    // A skipped row keeps whatever identifies the person (email) so the log and the CHECK stay meaningful.
+                    rule.channel === 'IN_APP'
+                      ? null
+                      : (addressFor(rule.channel, r) ?? r.email ?? null),
                   variables: {
                     ...globalVariables({
                       companyName,

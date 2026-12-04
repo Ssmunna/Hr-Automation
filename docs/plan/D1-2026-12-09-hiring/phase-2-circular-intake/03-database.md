@@ -104,3 +104,7 @@ Range filters on JSONB are not indexed. They always run inside one circular, whi
   - answers of the submission replaced by `{}`; CV and lead files soft-deleted and removed from MinIO.
   - Counts, statuses and history rows stay, so reports still add up.
 - A candidate with any application newer than the cut-off, or any non-final status, is not anonymised.
+
+## Implementation note (H-01, built 4 Dec 2026)
+
+The migration lives in `apps/api/prisma/schema/migrations/20261204000000_r1_hiring` (generated) and `…000100_r1_hiring_extras`. Two differences from the files in this folder: the three plain-column trigram indexes (`ix_candidates_name_trgm`, `ix_candidates_phone_trgm`, `ix_circulars_title_trgm`) are declared in `hiring.prisma` (`type: Gin`, `ops: raw("gin_trgm_ops")`) so that `prisma migrate diff` stays clean, and relations to models of later cards (interviews, offers, employees) carry the `//@later` marker until their card adds the model. The email trigram index is an expression index and stays in the extras file.

@@ -212,7 +212,6 @@ describe.skipIf(!hasDb)('notification engine (NT-01 … NT-10)', () => {
   afterAll(() => prisma.$disconnect());
 
   const candidate = (over = {}) => ({
-    id: randomUUID(),
     name: 'Rafi',
     email: 'rafi@example.test',
     phone: '+8801700000000',

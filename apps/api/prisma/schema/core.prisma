@@ -145,7 +145,7 @@ model Department {
   userRoles       UserRole[]
   formDefinitions FormDefinition[]
   templates       MessageTemplate[]
-  //@later circulars       Circular[] // hiring.prisma (D1 P2)
+  circulars       Circular[] // hiring.prisma (D1 P2)
   //@later offers          Offer[] // onboarding.prisma (D2 P1)
   //@later employees       Employee[] // onboarding.prisma (D2 P1)
 
@@ -161,7 +161,7 @@ model OfficeLocation {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  //@later circulars  Circular[] // D1 P2
+  circulars  Circular[] // D1 P2
   //@later slots      InterviewSlot[] // D1 P3
   //@later interviews Interview[]     @relation("InterviewLocation")
 
@@ -193,15 +193,15 @@ model User {
   filesUploaded       File[]
 
   // hiring (D1 P2–P4)
-  //@later circularsCreated     Circular[]                 @relation("CircularCreatedBy")
-  //@later circularsApproved    Circular[]                 @relation("CircularApprovedBy")
-  //@later circularsClosed      Circular[]                 @relation("CircularClosedBy")
-  //@later assignments          CircularAssignment[]       @relation("AssignmentUser")
-  //@later assignmentsMade      CircularAssignment[]       @relation("AssignmentAssignedBy")
-  //@later statusChanges        ApplicationStatusHistory[] @relation("StatusHistoryActor")
-  //@later shortlistsDecided    Shortlist[]                @relation("ShortlistDecidedBy")
-  //@later shortlistItemsMarked ShortlistItem[]            @relation("ShortlistItemDecidedBy")
-  //@later savedViews SavedView[]
+  circularsCreated     Circular[]                 @relation("CircularCreatedBy")
+  circularsApproved    Circular[]                 @relation("CircularApprovedBy")
+  circularsClosed      Circular[]                 @relation("CircularClosedBy")
+  assignments          CircularAssignment[]       @relation("AssignmentUser")
+  assignmentsMade      CircularAssignment[]       @relation("AssignmentAssignedBy")
+  statusChanges        ApplicationStatusHistory[] @relation("StatusHistoryActor")
+  shortlistsDecided    Shortlist[]                @relation("ShortlistDecidedBy")
+  shortlistItemsMarked ShortlistItem[]            @relation("ShortlistItemDecidedBy")
+  savedViews SavedView[]
   //@later slotsOwned           InterviewSlot[]            @relation("SlotOwner")
   //@later panelSeats           InterviewPanelMember[]     @relation("PanelMemberUser")
   //@later feedbackGiven        InterviewFeedback[]        @relation("FeedbackReviewer")
@@ -406,8 +406,8 @@ model File {
 
   uploadedBy      User?                @relation(fields: [uploadedByUserId], references: [id])
   submissionFiles FormSubmissionFile[]
-  //@later applicationCvs  Application[]        @relation("ApplicationCv") // D1 P2
-  //@later leadAttachments LeadAttachment[]     @relation("LeadFiles") // D1 P2
+  applicationCvs  Application[]        @relation("ApplicationCv") // D1 P2
+  leadAttachments LeadAttachment[]     @relation("LeadFiles") // D1 P2
   //@later employeePhotos  Employee[]           @relation("EmployeePhoto") // D2 P1
   //@later dataImports     DataImport[]         @relation("ImportFile") // D2 P2
 
@@ -430,7 +430,7 @@ model FormDefinition {
 
   department Department?   @relation(fields: [departmentId], references: [id])
   versions   FormVersion[]
-  //@later circulars  Circular[] // circulars that pick this application form (D1 P2)
+  circulars  Circular[] // circulars that pick this application form (D1 P2)
 
   @@index([purpose, departmentId])
   @@map("form_definitions")
@@ -496,8 +496,8 @@ model FormSubmission {
   files   FormSubmissionFile[]
 
   // the one business record this submission belongs to (D1 P2–P3)
-  //@later circular          Circular?          @relation("CircularAnswers")
-  //@later application       Application?       @relation("ApplicationAnswers")
+  circular          Circular?          @relation("CircularAnswers")
+  application       Application?       @relation("ApplicationAnswers")
   //@later interviewFeedback InterviewFeedback? @relation("FeedbackAnswers")
 
   @@index([subjectType, subjectId])
@@ -650,7 +650,7 @@ model Notification {
 
   event              NotificationEvent       @relation(fields: [eventKey], references: [key])
   recipientUser      User?                   @relation(fields: [recipientUserId], references: [id])
-  //@later recipientCandidate Candidate?              @relation(fields: [recipientCandidateId], references: [id]) // D1 P2
+  recipientCandidate Candidate?              @relation(fields: [recipientCandidateId], references: [id]) // D1 P2
   templateVersion    MessageTemplateVersion? @relation(fields: [templateVersionId], references: [id])
   attempts           NotificationAttempt[]
 
