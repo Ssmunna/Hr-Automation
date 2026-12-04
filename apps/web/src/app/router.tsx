@@ -14,6 +14,7 @@ import { DepartmentsPage } from '@/features/admin/DepartmentsPage';
 import { LocationsPage } from '@/features/admin/LocationsPage';
 import { SettingsPage } from '@/features/admin/SettingsPage';
 import { HolidaysPage } from '@/features/admin/HolidaysPage';
+import { AvailabilityPage } from '@/features/interviews/AvailabilityPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
@@ -94,6 +95,7 @@ function adminRoutes() {
     { path: 'applications', element: <ApplicationsPage /> },
     { path: 'applications/:id', element: <ApplicationDetailPage /> },
     { path: 'downloads/:id', element: <DownloadPage /> },
+    { path: 'availability', element: <AvailabilityPage /> },
     { path: 'circulars', element: <CircularsPage /> },
     { path: 'circulars/new', element: <CircularFormPage /> },
     { path: 'circulars/:id', element: <CircularDetailPage /> },
