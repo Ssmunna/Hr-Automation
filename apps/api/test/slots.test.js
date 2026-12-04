@@ -22,12 +22,13 @@ describe.skipIf(!hasDb)('Interviewer availability (SL-01 … SL-06)', () => {
   let dayN = Math.floor(Math.random() * 3000);
   const day = () => addDays(dhakaToday(), (dayN += 40));
 
-  const only = async (user, key) => {
+  const only = async (user, key, departmentId = null) => {
     await prisma.userRole.deleteMany({ where: { userId: user.id } });
     await prisma.userRole.create({
       data: {
         userId: user.id,
         roleId: (await prisma.role.findUniqueOrThrow({ where: { key } })).id,
+        departmentId,
       },
     });
   };
@@ -52,8 +53,14 @@ describe.skipIf(!hasDb)('Interviewer availability (SL-01 … SL-06)', () => {
       }));
     for (const k of ['int', 'int2', 'ceo', 'hr', 'cand'])
       u[k] = await createUser(prisma, `sl-${k}-${run}@example.test`);
-    await only(u.int, 'INTERVIEWER');
-    await only(u.int2, 'INTERVIEWER');
+    // interviewers hold their role for a department, as in real use
+    const dept = await prisma.department.upsert({
+      where: { code: 'SLENG' },
+      update: {},
+      create: { code: 'SLENG', name: 'Engineering (slots test)' },
+    });
+    await only(u.int, 'INTERVIEWER', dept.id);
+    await only(u.int2, 'INTERVIEWER', dept.id);
     await only(u.ceo, 'CEO');
     await only(u.hr, 'HR');
     await only(u.cand, 'CV_SORTER');

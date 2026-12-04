@@ -2,7 +2,7 @@ import { AppError } from '../../lib/errors.js';
 import { clock } from '../../lib/time.js';
 import { emit } from '../../lib/outbox.js';
 import { getSetting } from '../../lib/settings.js';
-import { sha256 } from '../../lib/tokens.js';
+import { issueToken, sha256 } from '../../lib/tokens.js';
 import { buildIcs } from '../../lib/ics.js';
 import { audit } from '../audit/audit.service.js';
 import { transition } from '../applications/transitions.js';
@@ -16,6 +16,7 @@ const ROUND_STATUS = {
 
 const slotView = (s) => ({
   id: s.id,
+  ownerName: s.owner?.name ?? null,
   startsAt: s.startsAt,
   endsAt: s.endsAt,
   mode: s.mode,
@@ -50,7 +51,8 @@ export function createBookingService(deps) {
   }
 
   /** Slots this invitation may book: right round, assigned owners, far enough ahead, before the link expires. */
-  async function openSlots(db, invitation) {
+  /** `relaxed` (HR acting for the candidate): any open slot from now on, no lead time and no link expiry. */
+  async function openSlots(db, invitation, { relaxed = false } = {}) {
     const circular = invitation.application.circular;
     const lead = await getSetting(db, 'hiring.min_booking_lead_hours');
     const owners =
@@ -73,22 +75,28 @@ export function createBookingService(deps) {
         round: invitation.round,
         ownerUserId: { in: owners },
         OR: [{ circularId: null }, { circularId: circular.id }],
-        startsAt: {
-          gte: new Date(clock.now().getTime() + lead * HOUR_MS),
-          lte: invitation.expiresAt,
-        },
+        startsAt: relaxed
+          ? { gte: clock.now() }
+          : {
+              gte: new Date(clock.now().getTime() + lead * HOUR_MS),
+              lte: invitation.expiresAt,
+            },
       },
     };
   }
-  const listSlots = async (db, invitation) =>
+  const listSlots = async (db, invitation, opts) =>
     (
       await db.interviewSlot.findMany({
-        ...(await openSlots(db, invitation)),
-        include: { officeLocation: true },
+        ...(await openSlots(db, invitation, opts)),
+        include: { officeLocation: true, owner: { select: { name: true } } },
         orderBy: { startsAt: 'asc' },
         take: 200,
       })
-    ).map(slotView);
+    ).map((row) => {
+      const v = slotView(row);
+      if (!opts?.relaxed) delete v.ownerName; // candidates never see who the interviewer is
+      return v;
+    });
 
   const liveInterview = (db, invitationId) =>
     db.interview.findFirst({
@@ -135,6 +143,19 @@ export function createBookingService(deps) {
     return resolve(tx, raw);
   }
 
+  async function lockInvitation(tx, invitationId) {
+    await tx.$executeRaw`SELECT id FROM interview_invitations WHERE id = ${invitationId}::uuid FOR UPDATE`;
+    const invitation = await tx.interviewInvitation.findUniqueOrThrow({
+      where: { id: invitationId },
+      include: {
+        application: {
+          include: { candidate: true, circular: { include: { department: true } } },
+        },
+      },
+    });
+    return invitation;
+  }
+
   async function taken(tx, invitation) {
     return new AppError('CONFLICT', 'That time was just taken. Please pick another.', {
       reason: 'SLOT_TAKEN',
@@ -143,9 +164,9 @@ export function createBookingService(deps) {
   }
 
   /** Marks the slot BOOKED only if it is still open and still bookable by this invitation. */
-  async function claimSlot(tx, invitation, slotId) {
+  async function claimSlot(tx, invitation, slotId, opts) {
     const eligible = await tx.interviewSlot.findFirst({
-      where: { id: slotId, ...(await openSlots(tx, invitation)).where },
+      where: { id: slotId, ...(await openSlots(tx, invitation, opts)).where },
       include: { officeLocation: true },
     });
     if (!eligible) throw await taken(tx, invitation);
@@ -295,55 +316,121 @@ export function createBookingService(deps) {
     return live;
   }
 
+  /** New booking link for the candidate when HR acts for them (the old link only exists as a hash). */
+  async function freshToken(tx, invitation, live) {
+    const until = Math.max(invitation.expiresAt.getTime(), live.startsAt.getTime() + 24 * HOUR_MS);
+    const raw = await issueToken(tx, {
+      purpose: 'INTERVIEW_BOOKING',
+      subjectType: 'INVITATION',
+      subjectId: invitation.id,
+      ttlMs: until - clock.now().getTime(),
+      maxUses: 0,
+    });
+    const row = await tx.actionToken.findFirstOrThrow({
+      where: { tokenHash: sha256(raw) },
+      select: { id: true },
+    });
+    await tx.interviewInvitation.update({
+      where: { id: invitation.id },
+      data: { tokenId: row.id },
+    });
+    return raw;
+  }
+
+  /**
+   * Cancels the live interview of a locked invitation: slot and invitation open again, the application goes back to
+   * "invited", the panel is told (and the candidate, when HR cancelled). Returns the interview id.
+   */
+  async function cancelCore(tx, ctx, invitation, live, { reason, by }) {
+    const label = by === 'candidate' ? 'Cancelled by candidate' : 'Cancelled by HR';
+    const why = reason?.trim() || label;
+    const panel = await tx.interviewPanelMember.findMany({
+      where: { interviewId: live.id },
+      select: { userId: true },
+    });
+    await tx.interview.update({
+      where: { id: live.id },
+      data: { status: 'CANCELLED', cancelledAt: clock.now(), cancelReason: why },
+    });
+    await tx.interviewSlot.updateMany({
+      where: { id: live.slotId, status: 'BOOKED' },
+      data: { status: 'OPEN' },
+    });
+    await tx.interviewInvitation.update({
+      where: { id: invitation.id },
+      data: { status: 'OPEN', bookedAt: null },
+    });
+    await transition(tx, ctx, invitation.applicationId, ROUND_STATUS[invitation.round].invited, {
+      from: [ROUND_STATUS[invitation.round].booked],
+      reason: label,
+    });
+    await audit(tx, ctx, {
+      action: 'interview.cancel',
+      entityType: 'Interview',
+      entityId: live.id,
+      reason: why,
+    });
+    const base = payloadOf(invitation, live, live.slot, {
+      sequence: await sequenceOf(tx, invitation.id),
+      cancelledBy: by === 'candidate' ? 'the candidate' : 'HR',
+      reason: why,
+    });
+    const target = { entityType: 'Application', entityId: invitation.applicationId };
+    await emit(tx, 'interview.panel_cancelled', target, {
+      ...base,
+      panelUserIds: panel.map((p) => p.userId),
+    });
+    if (by !== 'candidate') await emit(tx, 'interview.cancelled', target, base);
+    return live.id;
+  }
+
+  /** Moves a locked invitation's live interview to another open slot; the old one becomes RESCHEDULED. */
+  async function rescheduleCore(tx, ctx, invitation, live, slotId, { token, by, relaxed }) {
+    const slot = await claimSlot(tx, invitation, slotId, { relaxed });
+    await tx.interview.update({
+      where: { id: live.id },
+      data: {
+        status: 'RESCHEDULED',
+        cancelledAt: clock.now(),
+        cancelReason: by === 'candidate' ? 'Rescheduled by candidate' : 'Rescheduled by HR',
+      },
+    });
+    await tx.interviewSlot.updateMany({
+      where: { id: live.slotId, status: 'BOOKED' },
+      data: { status: 'OPEN' },
+    });
+    const { interview, panelUserIds } = await createInterview(tx, invitation, slot, {
+      replacesInterviewId: live.id,
+    });
+    const action = await scheduleComplete(tx, interview);
+    await audit(tx, ctx, {
+      action: 'interview.reschedule',
+      entityType: 'Interview',
+      entityId: interview.id,
+      before: { startsAt: live.startsAt },
+      after: { startsAt: interview.startsAt, replaces: live.id },
+    });
+    const base = payloadOf(invitation, interview, slot, {
+      sequence: await sequenceOf(tx, invitation.id),
+      previousStartsAt: live.startsAt.toISOString(),
+    });
+    const target = { entityType: 'Application', entityId: invitation.applicationId };
+    await emit(tx, 'interview.rescheduled', target, {
+      ...base,
+      token: token ?? (await freshToken(tx, invitation, interview)),
+    });
+    await emit(tx, 'interview.panel_rescheduled', target, { ...base, panelUserIds });
+    return { interview, slot, action, oldId: live.id };
+  }
+
   async function cancel(raw, { reason } = {}) {
     const cancelledId = await prisma.$transaction(async (tx) => {
       const invitation = await lock(tx, raw);
       const live = await assertChangeable(tx, invitation);
-      const ctx = candidateCtx(invitation);
-      const panel = await tx.interviewPanelMember.findMany({
-        where: { interviewId: live.id },
-        select: { userId: true },
+      return cancelCore(tx, candidateCtx(invitation), invitation, live, {
+        reason,
+        by: 'candidate',
       });
-      await tx.interview.update({
-        where: { id: live.id },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: clock.now(),
-          cancelReason: reason?.trim() || 'Cancelled by candidate',
-        },
-      });
-      await tx.interviewSlot.updateMany({
-        where: { id: live.slotId, status: 'BOOKED' },
-        data: { status: 'OPEN' },
-      });
-      await tx.interviewInvitation.update({
-        where: { id: invitation.id },
-        data: { status: 'OPEN', bookedAt: null },
-      });
-      await transition(tx, ctx, invitation.applicationId, ROUND_STATUS[invitation.round].invited, {
-        from: [ROUND_STATUS[invitation.round].booked],
-        reason: 'Cancelled by candidate',
-      });
-      await audit(tx, ctx, {
-        action: 'interview.cancel',
-        entityType: 'Interview',
-        entityId: live.id,
-        reason: reason ?? 'Cancelled by candidate',
-      });
-      await emit(
-        tx,
-        'interview.panel_cancelled',
-        { entityType: 'Application', entityId: invitation.applicationId },
-        {
-          ...payloadOf(invitation, live, live.slot, {
-            sequence: await sequenceOf(tx, invitation.id),
-            cancelledBy: 'the candidate',
-            reason: reason?.trim() || 'Cancelled by candidate',
-          }),
-          panelUserIds: panel.map((p) => p.userId),
-        },
-      );
-      return live.id;
     });
     // Outside the transaction: a missed cancel is harmless, the handler re-checks the status.
     await cancelComplete(cancelledId);
@@ -351,48 +438,16 @@ export function createBookingService(deps) {
   }
 
   async function reschedule(raw, slotId) {
-    let action;
-    let oldId;
     const out = await prisma.$transaction(async (tx) => {
       const invitation = await lock(tx, raw);
       const live = await assertChangeable(tx, invitation);
-      oldId = live.id;
-      const ctx = candidateCtx(invitation);
-      const slot = await claimSlot(tx, invitation, slotId);
-      await tx.interview.update({
-        where: { id: live.id },
-        data: {
-          status: 'RESCHEDULED',
-          cancelledAt: clock.now(),
-          cancelReason: 'Rescheduled by candidate',
-        },
+      return rescheduleCore(tx, candidateCtx(invitation), invitation, live, slotId, {
+        token: raw,
+        by: 'candidate',
       });
-      await tx.interviewSlot.updateMany({
-        where: { id: live.slotId, status: 'BOOKED' },
-        data: { status: 'OPEN' },
-      });
-      const { interview, panelUserIds } = await createInterview(tx, invitation, slot, {
-        replacesInterviewId: live.id,
-      });
-      action = await scheduleComplete(tx, interview);
-      await audit(tx, ctx, {
-        action: 'interview.reschedule',
-        entityType: 'Interview',
-        entityId: interview.id,
-        before: { startsAt: live.startsAt },
-        after: { startsAt: interview.startsAt, replaces: live.id },
-      });
-      const base = payloadOf(invitation, interview, slot, {
-        sequence: await sequenceOf(tx, invitation.id),
-        previousStartsAt: live.startsAt.toISOString(),
-      });
-      const target = { entityType: 'Application', entityId: invitation.applicationId };
-      await emit(tx, 'interview.rescheduled', target, { ...base, token: raw });
-      await emit(tx, 'interview.panel_rescheduled', target, { ...base, panelUserIds });
-      return { interview, slot };
     });
-    await cancelComplete(oldId);
-    if (deps.queues) await scheduler.enqueue(action);
+    await cancelComplete(out.oldId);
+    if (deps.queues) await scheduler.enqueue(out.action);
     return {
       interview: bookingView({ ...out.interview, officeLocation: out.slot.officeLocation }),
       icsUrl: `/api/v1/public/book/${raw}/ics`,
@@ -418,5 +473,20 @@ export function createBookingService(deps) {
     });
   }
 
-  return { view, book, cancel, reschedule, ics };
+  return {
+    view,
+    book,
+    cancel,
+    reschedule,
+    ics,
+    // for the staff side (interviews.service.js)
+    core: {
+      lock: lockInvitation,
+      cancelCore,
+      rescheduleCore,
+      cancelComplete,
+      payloadOf,
+      scheduler,
+    },
+  };
 }

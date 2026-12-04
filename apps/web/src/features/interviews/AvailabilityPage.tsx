@@ -452,7 +452,7 @@ function AvailabilityContent() {
 }
 
 export const AvailabilityPage = () => (
-  <RequirePermission perm="slot.manage_own">
+  <RequirePermission anyOf="slot.manage_own">
     <AvailabilityContent />
   </RequirePermission>
 );

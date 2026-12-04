@@ -3,7 +3,7 @@ import { AppError } from '../../lib/errors.js';
 import { addDays, clock, fromDhaka, startOfDhakaDay } from '../../lib/time.js';
 import { getSetting } from '../../lib/settings.js';
 import { audit } from '../audit/audit.service.js';
-import { can } from '../auth/policy.js';
+import { can, hasAnywhere } from '../auth/policy.js';
 
 const LIVE = ['BOOKED', 'COMPLETED', 'NO_SHOW'];
 
@@ -55,7 +55,8 @@ export function createSlotsService({ prisma }) {
   /** Own slots need slot.manage_own; slots of someone else need HR's slot.manage_any. */
   function authorise(ctx, ownerId) {
     if (ownerId === ctx.userId) {
-      if (!can(ctx.access, 'slot.manage_own')) throw new AppError('FORBIDDEN', 'Not allowed');
+      if (!hasAnywhere(ctx.access, 'slot.manage_own'))
+        throw new AppError('FORBIDDEN', 'Not allowed');
     } else if (!can(ctx.access, 'slot.manage_any')) {
       throw new AppError('FORBIDDEN', 'You can only manage your own slots');
     }

@@ -32,3 +32,9 @@ export function departmentFilter(access, key, column = 'departmentId') {
   const scope = departmentScope(access, key);
   return scope === 'ALL' ? {} : { [column]: { in: scope } };
 }
+
+/** Holds the key globally, by delegation, or in at least one department: for rules about the user's own rows. */
+export function hasAnywhere(access, key, now = clock.now()) {
+  const scope = departmentScope(access, key, now);
+  return scope === 'ALL' || scope.length > 0;
+}

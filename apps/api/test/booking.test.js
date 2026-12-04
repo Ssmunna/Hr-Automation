@@ -227,6 +227,7 @@ describe.skipIf(!hasDb)('Interview booking (BK-01 … BK-09, AS-04)', () => {
     expect(res.body.data).toMatchObject({ round: 'FIRST', booking: null, circularTitle: j.title });
     expect(res.body.data.slots[0].locationName).toBeTruthy();
     expect(JSON.stringify(res.body)).not.toContain('meetingUrl');
+    expect(JSON.stringify(res.body)).not.toContain('ownerName');
   });
 
   it('BK-04: booking moves everything and schedules completion and the emails', async () => {
