@@ -45,7 +45,11 @@ describe.skipIf(!hasDb)('Interviewer availability (SL-01 … SL-06)', () => {
     request(app).get(`/api/v1/slots?from=${from}&to=${to}${qs}`).set('Cookie', cookie);
 
   beforeAll(async () => {
-    location = await prisma.officeLocation.findFirstOrThrow({ where: { deletedAt: null } });
+    location =
+      (await prisma.officeLocation.findFirst({ where: { deletedAt: null } })) ??
+      (await prisma.officeLocation.create({
+        data: { name: 'Test office', address: 'House 12, Road 5, Dhanmondi, Dhaka 1205' },
+      }));
     for (const k of ['int', 'int2', 'ceo', 'hr', 'cand'])
       u[k] = await createUser(prisma, `sl-${k}-${run}@example.test`);
     await only(u.int, 'INTERVIEWER');

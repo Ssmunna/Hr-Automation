@@ -179,7 +179,11 @@ describe.skipIf(!hasDb)('Interview booking (BK-01 … BK-09, AS-04)', () => {
       update: {},
       create: { code: 'BKENG', name: 'Engineering (booking test)' },
     });
-    location = await prisma.officeLocation.findFirstOrThrow({ where: { deletedAt: null } });
+    location =
+      (await prisma.officeLocation.findFirst({ where: { deletedAt: null } })) ??
+      (await prisma.officeLocation.create({
+        data: { name: 'Test office', address: 'House 12, Road 5, Dhanmondi, Dhaka 1205' },
+      }));
     formVersion = await prisma.formVersion.findFirstOrThrow({
       where: { status: 'PUBLISHED', form: { key: 'circular.default' } },
     });

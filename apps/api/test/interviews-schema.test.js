@@ -21,7 +21,11 @@ describe.skipIf(!hasDb)('Interview schema constraints (H-10)', () => {
 
   beforeAll(async () => {
     owner = await createUser(prisma, `is-${randomUUID().slice(0, 6)}@example.test`);
-    location = await prisma.officeLocation.findFirstOrThrow();
+    location =
+      (await prisma.officeLocation.findFirst({ where: { deletedAt: null } })) ??
+      (await prisma.officeLocation.create({
+        data: { name: 'Test office', address: 'House 12, Road 5, Dhanmondi, Dhaka 1205' },
+      }));
   });
   afterAll(() => prisma.$disconnect());
 
