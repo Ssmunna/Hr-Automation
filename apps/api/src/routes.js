@@ -27,6 +27,8 @@ import { settingsRouter } from './modules/settings/settings.routes.js';
 import { createSettingsService } from './modules/settings/settings.service.js';
 import { holidaysRouter } from './modules/holidays/holidays.routes.js';
 import { createHolidaysService } from './modules/holidays/holidays.service.js';
+import { circularsRouter } from './modules/circulars/circulars.routes.js';
+import { createCircularsService } from './modules/circulars/circulars.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -45,6 +47,7 @@ export function buildRoutes(deps) {
   router.use(notificationsRouter(createNotificationsService(deps), createNotificationsAdmin(deps)));
   router.use(templatesRouter(createTemplatesService(deps)));
   router.use(formsRouter(createFormsService(deps)));
+  router.use(circularsRouter(createCircularsService(deps), deps));
   router.use(settingsRouter(createSettingsService(deps)));
   router.use(holidaysRouter(createHolidaysService(deps)));
   if (deps.queues) router.use('/admin/queues', ...bullBoardRouter(deps.queues));

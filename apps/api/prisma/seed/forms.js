@@ -131,3 +131,71 @@ export const FORMS = [
     ],
   },
 ];
+
+// The circular form (H-02). Department, office location and application form are chosen outside the form (their options
+// come from the database); everything else is here, and HR can add fields in the form editor.
+const WORK_MODES = [
+  { value: 'ON_SITE', label: 'On-site' },
+  { value: 'REMOTE', label: 'Remote' },
+  { value: 'HYBRID', label: 'Hybrid' },
+];
+const EMPLOYMENT_TYPES = [
+  { value: 'FULL_TIME', label: 'Full-time' },
+  { value: 'PART_TIME', label: 'Part-time' },
+  { value: 'CONTRACTUAL', label: 'Contractual' },
+  { value: 'INTERNSHIP', label: 'Internship' },
+];
+FORMS.push({
+  key: 'circular.default',
+  name: 'Circular',
+  purpose: 'CIRCULAR',
+  fields: [
+    f('title', 'Position title', 'TEXT', {
+      required: true,
+      systemKey: 'circular.title',
+      config: { maxLength: 160 },
+    }),
+    f('designation', 'Designation key', 'TEXT', {
+      config: {
+        pattern: '^[a-z][a-z0-9_]{1,79}$',
+        patternMessage: 'Lower-case letters, digits and underscores',
+        help: 'Picks the appointment letter later, e.g. backend_engineer',
+      },
+    }),
+    f('is_tech_role', 'Tech role: needs tech review', 'CHECKBOX'),
+    f('work_mode', 'Work mode', 'RADIO', {
+      required: true,
+      systemKey: 'circular.work_mode',
+      config: { options: WORK_MODES },
+    }),
+    f('employment_type', 'Employment type', 'RADIO', {
+      required: true,
+      systemKey: 'circular.employment_type',
+      config: { options: EMPLOYMENT_TYPES },
+    }),
+    f('vacancies', 'Vacancies', 'NUMBER', {
+      required: true,
+      systemKey: 'circular.vacancies',
+      config: { min: 1, max: 500, integer: true },
+    }),
+    f('salary_min', 'Salary from (BDT)', 'CURRENCY', { config: { min: 0 } }),
+    f('salary_max', 'Salary to (BDT)', 'CURRENCY', { config: { min: 0 } }),
+    f('show_salary', 'Show the salary range on the job page', 'CHECKBOX'),
+    f('deadline', 'Apply by', 'DATE', {
+      required: true,
+      systemKey: 'circular.deadline',
+      config: { min: 'today+1d' },
+    }),
+    f('qualifications', 'Required qualifications', 'TEXTAREA', {
+      required: true,
+      config: { help: 'One per line. Each line becomes a bullet.', maxLength: 4000 },
+    }),
+    f('responsibilities', 'Job responsibilities', 'TEXTAREA', {
+      required: true,
+      config: { help: 'One per line. Each line becomes a bullet.', maxLength: 4000 },
+    }),
+    f('benefits', 'Benefits', 'TEXTAREA', { config: { maxLength: 2000 } }),
+    f('experience_years', 'Years of experience', 'NUMBER', { config: { min: 0, max: 50 } }),
+    f('about_team', 'About the team', 'TEXTAREA', { config: { maxLength: 2000 } }),
+  ],
+});

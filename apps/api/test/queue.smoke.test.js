@@ -48,11 +48,12 @@ describe.skipIf(!process.env.REDIS_URL)('BullMQ wiring (real Redis)', () => {
       'reminders',
       'scheduled-actions',
     ]);
-    expect(Object.keys(map.get('maintenance'))).toEqual([
-      'tokens.cleanup',
-      'sessions.cleanup',
+    expect(Object.keys(map.get('maintenance')).sort()).toEqual([
+      'circulars.close_expired',
       'idempotency.cleanup',
       'outbox.prune',
+      'sessions.cleanup',
+      'tokens.cleanup',
     ]);
   });
 

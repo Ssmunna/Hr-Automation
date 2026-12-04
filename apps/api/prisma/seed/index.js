@@ -5,7 +5,7 @@ import { ROLES } from './roles.js';
 import { SETTINGS } from './settings.js';
 import { HOLIDAYS } from './holidays.js';
 import { EVENTS } from './events.js';
-import { TEMPLATES, LAYOUT_EMAIL } from './templates.js';
+import { TEMPLATES, LAYOUT_EMAIL, SHARE_TEMPLATES } from './templates.js';
 import { FORMS } from './forms.js';
 import { issueToken } from '../../src/lib/tokens.js';
 
@@ -164,7 +164,7 @@ async function main() {
   await seedConfig();
   await seedNotifications();
   await seedTemplate(LAYOUT_EMAIL, admin.id);
-  for (const t of TEMPLATES) await seedTemplate(t, admin.id);
+  for (const t of [...TEMPLATES, ...SHARE_TEMPLATES]) await seedTemplate(t, admin.id);
   for (const f of FORMS) await seedForm(f, admin.id);
   console.log('seed done');
 }

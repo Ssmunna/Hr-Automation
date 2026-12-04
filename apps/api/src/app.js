@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import './events.js';
 import { buildRoutes } from './routes.js';
 import { requestId } from './middleware/requestId.js';
 import { requestLog } from './middleware/requestLog.js';

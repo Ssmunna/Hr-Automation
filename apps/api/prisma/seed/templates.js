@@ -17,6 +17,31 @@ export const LAYOUT_EMAIL = {
 
 // Real wording for the events that already exist in code. Every {{path}} is checked against the event's variables on publish.
 const CONTENT = {
+  'circular.submitted': {
+    subject: 'Circular waiting for approval: {{circular.title}}',
+    html: '<p>{{submittedBy.name}} submitted <b>{{circular.title}}</b> ({{circular.code}}, {{department.name}}) for approval.</p><p><a href="{{actionUrl}}">Review the circular</a></p>',
+    text: '{{submittedBy.name}} submitted "{{circular.title}}" ({{circular.code}}, {{department.name}}) for approval: {{actionUrl}}',
+  },
+  'circular.returned': {
+    subject: 'Circular returned: {{circular.title}}',
+    html: '<p>HR returned <b>{{circular.title}}</b> with this comment:</p><blockquote>{{returnComment}}</blockquote><p><a href="{{actionUrl}}">Edit and resubmit</a></p>',
+    text: 'HR returned "{{circular.title}}": {{returnComment}} {{actionUrl}}',
+  },
+  'circular.published': {
+    subject: 'Circular published: {{circular.title}}',
+    html: '<p><b>{{circular.title}}</b> is live. Candidates can apply until {{formatDate deadline}}.</p><p><a href="{{jobUrl}}">Open the job page</a></p>',
+    text: '"{{circular.title}}" is live until {{formatDate deadline}}: {{jobUrl}}',
+  },
+  'circular.closed': {
+    subject: 'Circular closed: {{circular.title}}',
+    html: '<p><b>{{circular.title}}</b> is closed with {{applicationsCount}} application(s), {{unsortedCount}} not sorted yet.</p>',
+    text: '"{{circular.title}}" is closed: {{applicationsCount}} application(s), {{unsortedCount}} not sorted.',
+  },
+  'sorting.requested': {
+    subject: 'CV sorting waiting: {{circular.title}}',
+    html: '<p>{{unsortedCount}} application(s) of <b>{{circular.title}}</b> are waiting for you to sort.</p><p><a href="{{actionUrl}}">Start sorting</a></p>',
+    text: '{{unsortedCount}} application(s) of "{{circular.title}}" need sorting: {{actionUrl}}',
+  },
   'auth.invited': {
     subject: 'You have been invited to SAF',
     html: '<p>Hello {{recipient.name}},</p><p>{{company.name}} has set up a SAF account for you. Choose your password here (the link works once, for {{invite.expiresInHours}} hours):</p><p><a href="{{invite.url}}">Set my password</a></p>',
@@ -53,6 +78,34 @@ const CONTENT = {
     text: '{{delegation.from}} delegated to you until {{formatDateTime delegation.endsAt}}: {{delegation.permissions}}. Reason: {{delegation.reason}}',
   },
 };
+
+// Text posted on Facebook, LinkedIn and Bdjobs (the circular page "Copy for …" buttons). HR edits them in the template editor.
+export const SHARE_TEMPLATES = [
+  [
+    'share.facebook',
+    'Share text: Facebook',
+    '{{circular.title}} at {{company.name}}\n\n{{department.name}} · {{workMode}} · {{employmentType}}\nApply by {{formatDate deadline}}\n\nApply here: {{jobUrl}}',
+  ],
+  [
+    'share.linkedin',
+    'Share text: LinkedIn',
+    "We're hiring: {{circular.title}} ({{department.name}}) at {{company.name}}.\n\n{{workMode}} · {{employmentType}} · {{vacancies}} opening(s)\nApplications close {{formatDate deadline}}.\n\n{{jobUrl}}",
+  ],
+  [
+    'share.bdjobs',
+    'Share text: Bdjobs',
+    '{{circular.title}}\n{{company.name}} · {{department.name}}\n{{workMode}} · {{employmentType}} · {{vacancies}} vacancy(ies)\nDeadline: {{formatDate deadline}}\nApply online: {{jobUrl}}',
+  ],
+].map(([key, name, text]) => ({
+  key,
+  name,
+  category: 'RECRUITMENT',
+  eventKey: null,
+  channel: 'IN_APP',
+  subject: null,
+  bodyHtml: null,
+  bodyText: text,
+}));
 
 export const TEMPLATES = EVENTS.flatMap((e) => {
   const channels = new Set(
