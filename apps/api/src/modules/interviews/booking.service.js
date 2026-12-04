@@ -482,6 +482,7 @@ export function createBookingService(deps) {
     // for the staff side (interviews.service.js)
     core: {
       lock: lockInvitation,
+      listSlots,
       cancelCore,
       rescheduleCore,
       cancelComplete,
