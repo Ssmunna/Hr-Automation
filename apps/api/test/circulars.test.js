@@ -134,7 +134,7 @@ describe.skipIf(!hasDb)('circulars (CI-01 … CI-12)', () => {
     });
     expect(d.code).toMatch(/^CIR-\d{4}-\d{3,}$/);
     expect(d.slug).toBe(`backend-engineer-${run}-${d.code.toLowerCase()}`);
-    expect(d.allowedActions).toEqual(['edit', 'submit', 'delete']);
+    expect(d.allowedActions).toEqual(['edit', 'submit', 'delete', 'assign']);
     expect(
       await prisma.auditLog.count({ where: { action: 'circular.create', entityId: d.id } }),
     ).toBe(1);

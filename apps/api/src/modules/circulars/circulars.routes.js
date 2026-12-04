@@ -10,6 +10,8 @@ import {
   shareChannelQuery,
   uuidParam,
 } from '@saf/schemas';
+import { z } from 'zod';
+import { createAssignmentsService } from './assignments.service.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { requireScopedPermission } from '../../middleware/requirePermission.js';
 import { validate } from '../../middleware/validate.js';
@@ -98,6 +100,33 @@ export function circularsRouter(service, deps) {
   );
   router.get('/circulars/:id/pipeline', ...view, validate(id), async (req, res) =>
     res.json({ data: await service.pipeline(req.ctx, req.valid.params.id) }),
+  );
+
+  const assignments = createAssignmentsService(deps);
+  const assignBody = z.object({
+    userId: z.uuid(),
+    role: z.enum(['CV_SORTER', 'INTERVIEWER', 'TECH_REVIEWER']),
+  });
+  router.get('/circulars/:id/assignments', ...view, validate(id), async (req, res) =>
+    res.json({ data: await assignments.list(req.ctx, req.valid.params.id) }),
+  );
+  router.post(
+    '/circulars/:id/assignments',
+    ...view,
+    validate({ ...id, body: assignBody }),
+    async (req, res) =>
+      res
+        .status(201)
+        .json({ data: await assignments.assign(req.ctx, req.valid.params.id, req.valid.body) }),
+  );
+  router.delete(
+    '/circulars/:id/assignments/:assignmentId',
+    ...view,
+    validate({ params: z.object({ id: z.uuid(), assignmentId: z.uuid() }) }),
+    async (req, res) => {
+      await assignments.remove(req.ctx, req.valid.params.id, req.valid.params.assignmentId);
+      res.status(204).end();
+    },
   );
   return router;
 }

@@ -28,6 +28,7 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { statusInfo } from '@/lib/status';
 import { qk } from '@/lib/queryKeys';
 import { useAction } from '@/features/admin/hooks';
+import { AssignmentsPanel } from './AssignmentsPanel';
 import { EMPLOYMENT, WORK_MODE, useCircular, type CircularDetail } from './hooks';
 
 const items = (c: CircularDetail): SubmissionItem[] =>
@@ -128,7 +129,7 @@ function DetailContent() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const q = useCircular(id);
-  const [tab, setTab] = useState<'overview' | 'pipeline'>('overview');
+  const [tab, setTab] = useState<'overview' | 'assignments' | 'pipeline'>('overview');
   const [dialog, setDialog] = useState<
     null | 'submit' | 'delete' | 'approve' | 'return' | 'close' | 'reopen'
   >(null);
@@ -244,6 +245,7 @@ function DetailContent() {
         {(
           [
             ['overview', 'Overview'],
+            ['assignments', 'Assignments'],
             ['pipeline', `Pipeline ${pipelineTotal}`],
           ] as const
         ).map(([value, label]) => (
@@ -315,6 +317,7 @@ function DetailContent() {
           {can('share') && <ShareButtons id={c.id} />}
         </div>
       )}
+      {tab === 'assignments' && <AssignmentsPanel circularId={c.id} />}
       {tab === 'pipeline' && (
         <Panel title="Applications by status">
           {pipelineTotal === 0 ? (

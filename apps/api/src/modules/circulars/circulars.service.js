@@ -78,6 +78,7 @@ export function createCircularsService(deps) {
       out.push('close');
     if (c.status === 'CLOSED' && approver) out.push('reopen');
     if (c.status === 'PUBLISHED') out.push('share');
+    if (can(ctx, 'circular.assign', { departmentId: c.departmentId })) out.push('assign');
     return [...new Set(out)];
   }
 

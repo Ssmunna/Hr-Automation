@@ -5,7 +5,7 @@ import type { FormSnapshot } from '@/components/dynamic-form/types';
 
 export type CircularStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'RETURNED' | 'PUBLISHED' | 'CLOSED';
 export type Action =
-  'edit' | 'submit' | 'delete' | 'approve' | 'return' | 'close' | 'reopen' | 'share';
+  'edit' | 'submit' | 'delete' | 'approve' | 'return' | 'close' | 'reopen' | 'share' | 'assign';
 
 export interface CircularRow {
   id: string;
@@ -98,4 +98,22 @@ export const useCircularForm = () =>
     queryKey: qk.circulars.form,
     queryFn: () => get<{ versionId: string; snapshot: FormSnapshot }>('/circulars/form'),
     staleTime: 5 * 60_000,
+  });
+
+export type AssignmentRole = 'CV_SORTER' | 'INTERVIEWER' | 'TECH_REVIEWER';
+export interface AssignmentsView {
+  circular: { id: string; title: string; isTechRole: boolean };
+  canAssign: boolean;
+  assignments: {
+    id: string;
+    role: AssignmentRole;
+    user: { id: string; name: string; email: string };
+    createdAt: string;
+  }[];
+  eligible: Record<AssignmentRole, { id: string; name: string; email: string }[]>;
+}
+export const useAssignments = (id: string) =>
+  useQuery({
+    queryKey: ['circulars', id, 'assignments'],
+    queryFn: () => get<AssignmentsView>(`/circulars/${id}/assignments`),
   });
