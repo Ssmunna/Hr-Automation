@@ -25,6 +25,9 @@ import { FormsPage } from '@/features/forms/FormsPage';
 import { FormEditorPage } from '@/features/forms/FormEditorPage';
 import { TemplatesPage } from '@/features/templates/TemplatesPage';
 import { TemplateEditorPage } from '@/features/templates/TemplateEditorPage';
+import { RulesPage } from '@/features/ops/RulesPage';
+import { ScheduledPage } from '@/features/ops/ScheduledPage';
+import { DeliveriesPage } from '@/features/ops/DeliveriesPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
@@ -137,6 +140,9 @@ function adminRoutes() {
     { path: 'admin/settings', element: <SettingsPage /> },
     { path: 'admin/holidays', element: <HolidaysPage /> },
     { path: 'admin/forms', element: <FormsPage /> },
+    { path: 'admin/notifications', element: <RulesPage /> },
+    { path: 'admin/scheduled', element: <ScheduledPage /> },
+    { path: 'admin/deliveries', element: <DeliveriesPage /> },
     { path: 'admin/templates', element: <TemplatesPage /> },
     { path: 'admin/templates/:id', element: <TemplateEditorPage /> },
     { path: 'admin/forms/:id', element: <FormEditorPage /> },

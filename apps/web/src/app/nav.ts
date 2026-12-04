@@ -60,6 +60,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Holidays & weekend', to: '/app/admin/holidays', any: ['holiday.manage'] },
       { label: 'Forms', to: '/app/admin/forms', any: ['form.manage'] },
       { label: 'Templates', to: '/app/admin/templates', any: ['template.manage'] },
+      {
+        label: 'Notification rules',
+        to: '/app/admin/notifications',
+        any: ['notification_rule.manage'],
+      },
+      { label: 'Scheduled actions', to: '/app/admin/scheduled', any: ['job.monitor'] },
+      { label: 'Delivery log', to: '/app/admin/deliveries', any: ['job.monitor'] },
     ],
   },
   {

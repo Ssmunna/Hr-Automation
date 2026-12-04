@@ -78,11 +78,15 @@ export function createSchedulerService({ prisma, queues, logger }) {
       });
     },
 
-    async list({ status, entityType, entityId, page = 1, pageSize = 25 }) {
+    async list({ type, status, entityType, entityId, from, to, page = 1, pageSize = 25 }) {
       const where = {
+        ...(type ? { type } : {}),
         ...(status ? { status } : {}),
         ...(entityType ? { entityType } : {}),
         ...(entityId ? { entityId } : {}),
+        ...(from || to
+          ? { runAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+          : {}),
       };
       const [rows, total] = await Promise.all([
         prisma.scheduledAction.findMany({
@@ -94,6 +98,42 @@ export function createSchedulerService({ prisma, queues, logger }) {
         prisma.scheduledAction.count({ where }),
       ]);
       return { data: rows, meta: { page, pageSize, total } };
+    },
+
+    /**
+     * Holds or cancels every action matching a filter (e.g. all pending rejection emails). Each one goes through the
+     * normal checks, so an action the caller may not touch is skipped and counted, not failed.
+     */
+    async bulk(ctx, { op, filter, reason }) {
+      const from = op === 'hold' ? ['PENDING', 'ENQUEUED'] : ['PENDING', 'ENQUEUED', 'ON_HOLD'];
+      const rows = await prisma.scheduledAction.findMany({
+        where: {
+          status: { in: filter.status ? [filter.status].filter((x) => from.includes(x)) : from },
+          ...(filter.type ? { type: filter.type } : {}),
+          ...(filter.from || filter.to
+            ? {
+                runAt: {
+                  ...(filter.from ? { gte: filter.from } : {}),
+                  ...(filter.to ? { lte: filter.to } : {}),
+                },
+              }
+            : {}),
+        },
+        select: { id: true },
+        take: 500,
+      });
+      let affected = 0;
+      let skipped = 0;
+      for (const { id } of rows) {
+        try {
+          if (op === 'hold') await this.hold(ctx, id, reason);
+          else await this.cancel(ctx, id, reason);
+          affected += 1;
+        } catch {
+          skipped += 1;
+        }
+      }
+      return { affected, skipped };
     },
 
     async hold(ctx, id, reason) {

@@ -94,6 +94,9 @@ export function notificationsRouter(service, admin) {
   router.get('/notifications', ...monitor, validate({ query: logQuery }), async (req, res) =>
     res.json(await admin.log(req.valid.query)),
   );
+  router.get('/notifications/:id', ...monitor, validate({ params: uuidParam }), async (req, res) =>
+    res.json({ data: await admin.detail(req.valid.params.id) }),
+  );
   router.post(
     '/notifications/:id/resend',
     ...monitor,

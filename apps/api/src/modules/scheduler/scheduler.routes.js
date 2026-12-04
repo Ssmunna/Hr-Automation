@@ -6,6 +6,9 @@ import { requirePermission } from '../../middleware/requirePermission.js';
 import { validate } from '../../middleware/validate.js';
 
 const listQuery = z.object({
+  type: z.string().max(60).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
   status: z
     .enum(['PENDING', 'ENQUEUED', 'RUNNING', 'DONE', 'ON_HOLD', 'CANCELLED', 'FAILED'])
     .optional(),
@@ -51,6 +54,23 @@ export function schedulerRouter(service) {
     requireAuth,
     validate({ params: uuidParam }),
     async (req, res) => res.json({ data: await service.runNow(req.ctx, req.valid.params.id) }),
+  );
+  router.post(
+    '/scheduled-actions/bulk',
+    requireAuth,
+    validate({
+      body: z.object({
+        op: z.enum(['hold', 'cancel']),
+        filter: z.object({
+          type: z.string().max(60).optional(),
+          status: z.enum(['PENDING', 'ENQUEUED', 'ON_HOLD']).optional(),
+          from: z.coerce.date().optional(),
+          to: z.coerce.date().optional(),
+        }),
+        reason: z.string().trim().min(3).max(500),
+      }),
+    }),
+    async (req, res) => res.json({ data: await service.bulk(req.ctx, req.valid.body) }),
   );
   return router;
 }

@@ -1,6 +1,8 @@
 import { AppError } from '../../lib/errors.js';
 import { audit } from '../audit/audit.service.js';
 
+const maskPhone = (v) => (/^\+?\d{6,}$/.test(v) ? `${v.slice(0, 4)}••••${v.slice(-2)}` : v);
+
 /** Rules matrix, event settings and the delivery log (admin screens). */
 export function createNotificationsAdmin({ prisma }) {
   return {
@@ -11,7 +13,15 @@ export function createNotificationsAdmin({ prisma }) {
           orderBy: [{ eventKey: 'asc' }, { audience: 'asc' }, { channel: 'asc' }],
         }),
       ]);
-      return { events, rules };
+      const creds = await prisma.integrationCredential.findMany({
+        select: { key: true, isEnabled: true },
+      });
+      const on = (k) => creds.some((c) => c.key === k && c.isEnabled);
+      return {
+        events,
+        rules,
+        channels: { EMAIL: true, IN_APP: true, WHATSAPP: on('whatsapp'), TELEGRAM: on('telegram') },
+      };
     },
 
     setRule: (ctx, id, isEnabled) =>
@@ -82,11 +92,59 @@ export function createNotificationsAdmin({ prisma }) {
             sentAt: true,
             createdAt: true,
             recipientUserId: true,
+            recipientUser: { select: { name: true } },
+            recipientCandidate: { select: { fullName: true } },
           },
         }),
         prisma.notification.count({ where }),
       ]);
-      return { data: rows, meta: { page, pageSize, total } };
+      return {
+        data: rows.map(({ recipientUser, recipientCandidate, toAddress, ...r }) => ({
+          ...r,
+          toAddress: toAddress ? maskPhone(toAddress) : null,
+          recipientName: recipientUser?.name ?? recipientCandidate?.fullName ?? null,
+        })),
+        meta: { page, pageSize, total },
+      };
+    },
+
+    /** One message as it was sent: the words, the template version and every attempt. */
+    async detail(id) {
+      const n = await prisma.notification.findUnique({
+        where: { id },
+        include: {
+          attempts: { orderBy: { attemptNo: 'asc' } },
+          templateVersion: { select: { version: true, template: { select: { key: true } } } },
+          recipientUser: { select: { name: true } },
+          recipientCandidate: { select: { fullName: true } },
+        },
+      });
+      if (!n) throw new AppError('NOT_FOUND', 'Message not found');
+      return {
+        id: n.id,
+        eventKey: n.eventKey,
+        channel: n.channel,
+        audience: n.audience,
+        status: n.status,
+        toAddress: n.toAddress ? maskPhone(n.toAddress) : null,
+        recipientName: n.recipientUser?.name ?? n.recipientCandidate?.fullName ?? null,
+        subject: n.subject,
+        body: n.body,
+        template: n.templateVersion
+          ? { key: n.templateVersion.template.key, version: n.templateVersion.version }
+          : null,
+        scheduledFor: n.scheduledFor,
+        sentAt: n.sentAt,
+        lastError: n.lastError,
+        attempts: n.attempts.map((a) => ({
+          attemptNo: a.attemptNo,
+          success: a.success,
+          error: a.error,
+          durationMs: a.durationMs,
+          response: a.response,
+          createdAt: a.startedAt,
+        })),
+      };
     },
   };
 }
