@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
-import { makeApp, hasDb, logCapture } from './helpers/app.js';
+import { makeApp, hasDb, logCapture, CSRF } from './helpers/app.js';
 import { loadEnv } from '../src/config/env.js';
 import { healthSchema } from '@saf/schemas';
 
@@ -28,10 +28,10 @@ describe('error format and request id', () => {
 
   it('maps validation failures to VALIDATION_FAILED with paths', async () => {
     const { app } = makeApp({ prisma: {} });
-    const res = await request(app).get('/api/v1/files/not-a-uuid/link').set('x-test-user', 'u1');
+    const res = await request(app).post('/api/v1/auth/login').set(CSRF).send({ email: 'nope' });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_FAILED');
-    expect(res.body.error.details[0].path).toBe('params.id');
+    expect(res.body.error.details[0].path).toBe('body.email');
   });
 
   it('requires a session for files', async () => {
@@ -47,6 +47,7 @@ describe('logging (SE-05)', () => {
     const { app, logs } = makeApp({ prisma: {} });
     await request(app)
       .post('/api/v1/auth-probe?token=SECRET-QUERY-TOKEN')
+      .set(CSRF)
       .set('Cookie', 'saf_sid=SECRET-COOKIE')
       .set('Authorization', 'Bearer SECRET-BEARER')
       .send({ password: 'SECRET-PASSWORD' });

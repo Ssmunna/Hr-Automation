@@ -5,11 +5,14 @@ import { requestId } from './middleware/requestId.js';
 import { requestLog } from './middleware/requestLog.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { csrf } from './middleware/csrf.js';
+import { session } from './middleware/session.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { COOKIE } from './modules/auth/auth.routes.js';
 
 /**
  * Builds the Express app without listening, so tests can inject fakes.
- * deps: { env, logger, prisma, redis, storage, authenticate? }
- * `authenticate(req)` fills req.ctx; the session implementation arrives with F-05.
+ * deps: { env, logger, prisma, redis, storage }
  */
 export function buildApp(deps) {
   const app = express();
@@ -27,12 +30,12 @@ export function buildApp(deps) {
       },
     }),
   );
-  app.use((req, _res, next) => {
-    deps.authenticate?.(req);
-    next();
-  });
+  app.set('trust proxy', 1); // behind Nginx
+  const auth = createAuthService(deps);
+  app.use(session(auth, COOKIE));
+  app.use(csrf(deps.env.APP_URL));
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api/v1', buildRoutes({ ...deps, version: deps.env.APP_VERSION }));
+  app.use('/api/v1', buildRoutes({ ...deps, auth, version: deps.env.APP_VERSION }));
   app.use(notFound);
   app.use(errorHandler(deps.logger));
   return app;

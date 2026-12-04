@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import request from 'supertest';
-import { makeApp, hasDb } from './helpers/app.js';
+import { makeApp, hasDb, createUser, sessionCookie, CSRF } from './helpers/app.js';
 import { clock } from '../src/lib/time.js';
 
 const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n')]);
@@ -15,16 +15,14 @@ describe.skipIf(!hasDb)('files (SE-02, SE-03)', () => {
   const ctx = makeApp();
   let alice, bob;
   beforeAll(async () => {
-    const mk = (email) =>
-      ctx.prisma.user.upsert({ where: { email }, update: {}, create: { email, name: email } });
-    alice = await mk('alice-files@example.test');
-    bob = await mk('bob-files@example.test');
+    alice = await sessionCookie(ctx, (await createUser(ctx.prisma, 'alice-files@example.test')).id);
+    bob = await sessionCookie(ctx, (await createUser(ctx.prisma, 'bob-files@example.test')).id);
   });
   afterEach(() => clock.reset());
   afterAll(() => ctx.prisma.$disconnect());
 
-  const upload = (buf, name, user = alice.id) =>
-    request(ctx.app).post('/api/v1/files').set('x-test-user', user).attach('file', buf, name);
+  const upload = (buf, name, user = alice) =>
+    request(ctx.app).post('/api/v1/files').set(CSRF).set('Cookie', user).attach('file', buf, name);
 
   it('stores a real PDF and records the detected type and hash', async () => {
     const res = await upload(PDF, 'cv.pdf');
@@ -50,8 +48,8 @@ describe.skipIf(!hasDb)('files (SE-02, SE-03)', () => {
     const up = await upload(PDF, 'cv.pdf');
     const link = await request(ctx.app)
       .get(`/api/v1/files/${up.body.data.id}/link`)
-      .set('x-test-user', alice.id);
-    const dl = await request(ctx.app).get(link.body.data.url).set('x-test-user', alice.id);
+      .set('Cookie', alice);
+    const dl = await request(ctx.app).get(link.body.data.url).set('Cookie', alice);
     expect(dl.status).toBe(200);
     expect(dl.headers['content-disposition']).toMatch(/^attachment/);
     expect(dl.headers['x-content-type-options']).toBe('nosniff');
@@ -62,11 +60,11 @@ describe.skipIf(!hasDb)('files (SE-02, SE-03)', () => {
     const up = await upload(PDF, 'cv.pdf');
     const link = await request(ctx.app)
       .get(`/api/v1/files/${up.body.data.id}/link`)
-      .set('x-test-user', alice.id);
-    const other = await request(ctx.app).get(link.body.data.url).set('x-test-user', bob.id);
+      .set('Cookie', alice);
+    const other = await request(ctx.app).get(link.body.data.url).set('Cookie', bob);
     expect(other.status).toBe(404);
     clock.advance(5 * 60 * 1000 + 1000);
-    const late = await request(ctx.app).get(link.body.data.url).set('x-test-user', alice.id);
+    const late = await request(ctx.app).get(link.body.data.url).set('Cookie', alice);
     expect(late.status).toBe(410);
     expect(late.body.error.code).toBe('TOKEN_INVALID');
   });
@@ -75,10 +73,10 @@ describe.skipIf(!hasDb)('files (SE-02, SE-03)', () => {
     const up = await upload(PDF, 'cv.pdf');
     const link = await request(ctx.app)
       .get(`/api/v1/files/${up.body.data.id}/link`)
-      .set('x-test-user', alice.id);
+      .set('Cookie', alice);
     const bad = await request(ctx.app)
       .get(link.body.data.url.slice(0, -2) + 'zz')
-      .set('x-test-user', alice.id);
+      .set('Cookie', alice);
     expect(bad.status).toBe(410);
   });
 
@@ -86,7 +84,7 @@ describe.skipIf(!hasDb)('files (SE-02, SE-03)', () => {
     const up = await upload(PDF, 'cv.pdf');
     const res = await request(ctx.app)
       .get(`/api/v1/files/${up.body.data.id}/link`)
-      .set('x-test-user', bob.id);
+      .set('Cookie', bob);
     expect(res.status).toBe(404);
   });
 });

@@ -7,6 +7,7 @@ import { HOLIDAYS } from './holidays.js';
 import { EVENTS } from './events.js';
 import { TEMPLATES, LAYOUT_EMAIL } from './templates.js';
 import { FORMS } from './forms.js';
+import { issueToken } from '../../src/lib/tokens.js';
 
 const prisma = new PrismaClient();
 
@@ -44,6 +45,14 @@ async function seedAdmin() {
     create: { email, name: 'Admin', status: 'INVITED' },
   });
   const admin = await prisma.role.findUniqueOrThrow({ where: { key: 'ADMIN' } });
+  if (user.status === 'INVITED' && process.env.APP_URL) {
+    const raw = await issueToken(prisma, {
+      purpose: 'STAFF_INVITE',
+      subjectType: 'USER',
+      subjectId: user.id,
+    });
+    console.log(`Admin invite link (shown once, valid 24 h): ${process.env.APP_URL}/invite/${raw}`);
+  }
   const has = await prisma.userRole.findFirst({
     where: { userId: user.id, roleId: admin.id, departmentId: null },
   });
