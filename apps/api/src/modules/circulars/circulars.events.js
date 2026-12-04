@@ -74,3 +74,18 @@ registerEvent('sorting.requested', {
     actionUrl: 'https://saf.example/app/circulars/x/sort',
   },
 });
+
+registerEvent('shortlist.submitted', {
+  variables: (p, deps) => ({
+    circular: { title: p.title, code: p.code },
+    shortlistedCount: p.shortlistedCount,
+    notShortlistedCount: p.notShortlistedCount,
+    actionUrl: abs(deps, p.actionUrl),
+  }),
+  sample: {
+    circular: { title: 'Backend Engineer', code: 'CIR-2026-014' },
+    shortlistedCount: 5,
+    notShortlistedCount: 3,
+    actionUrl: 'https://saf.example/app/circulars/x/shortlist',
+  },
+});

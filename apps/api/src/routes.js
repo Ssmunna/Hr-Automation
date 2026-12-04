@@ -37,6 +37,8 @@ import { applicationsStaffRouter } from './modules/applications/applications.sta
 import { createApplicationsStaffService } from './modules/applications/applications.staff.service.js';
 import { savedViewsRouter } from './modules/saved-views/saved-views.routes.js';
 import { createSavedViewsService } from './modules/saved-views/saved-views.service.js';
+import { sortingRouter } from './modules/shortlists/sorting.routes.js';
+import { createSortingService } from './modules/shortlists/sorting.service.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -57,6 +59,7 @@ export function buildRoutes(deps) {
   router.use(formsRouter(createFormsService(deps)));
   router.use(circularsRouter(createCircularsService(deps), deps));
   router.use(applicationsStaffRouter(createApplicationsStaffService(deps)));
+  router.use(sortingRouter(createSortingService(deps)));
   router.use(savedViewsRouter(createSavedViewsService(deps)));
   router.use(publicJobsRouter(createPublicJobsService(deps), deps));
   router.use(

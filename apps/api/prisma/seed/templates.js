@@ -17,6 +17,11 @@ export const LAYOUT_EMAIL = {
 
 // Real wording for the events that already exist in code. Every {{path}} is checked against the event's variables on publish.
 const CONTENT = {
+  'shortlist.submitted': {
+    subject: 'Shortlist waiting for approval: {{circular.title}}',
+    html: '<p>A shortlist for <b>{{circular.title}}</b> is ready: {{shortlistedCount}} shortlisted, {{notShortlistedCount}} not shortlisted.</p><p><a href="{{actionUrl}}">Review and approve</a></p>',
+    text: 'Shortlist for "{{circular.title}}": {{shortlistedCount}} shortlisted, {{notShortlistedCount}} not. Review: {{actionUrl}}',
+  },
   'export.ready': {
     subject: 'Your export is ready',
     html: '<p>{{export.name}} ({{export.rows}} rows) is ready.</p>',

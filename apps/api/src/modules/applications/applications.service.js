@@ -6,6 +6,7 @@ import { getSetting } from '../../lib/settings.js';
 import { issueToken, sha256 } from '../../lib/tokens.js';
 import { createUploadToken } from '../../lib/signedLink.js';
 import { audit } from '../audit/audit.service.js';
+import { reminders } from '../reminders/reminders.service.js';
 import { createSubmissionsService } from '../forms/submissions.service.js';
 import { resolveApplicationFormVersion } from './application-form.js';
 
@@ -292,6 +293,20 @@ export function createApplicationsService(deps) {
             { entityType: 'Application', entityId: app.id },
             eventPayload(candidate, circular, token, { appliedAt: app.appliedAt.toISOString() }),
           );
+          // Every assigned sorter has something to sort now (a second open reminder for the same circular is a no-op).
+          const sorters = await tx.circularAssignment.findMany({
+            where: { circularId: circular.id, role: 'CV_SORTER', removedAt: null },
+            select: { userId: true },
+          });
+          for (const sorter of sorters)
+            await reminders.open(tx, {
+              kind: 'applications.sort',
+              entityType: 'Circular',
+              entityId: circular.id,
+              recipientUserId: sorter.userId,
+              title: `Sort applications: ${circular.title}`,
+              actionUrl: `/app/circulars/${circular.id}/sort`,
+            });
           return { applicationId: app.id, statusPath: `/status/${token}` };
         });
       } catch (err) {

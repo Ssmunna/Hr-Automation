@@ -486,6 +486,14 @@ export function createApplicationsStaffService(deps) {
           reason,
           data: { holdReason: null },
         });
+        // A hold the sorter marked in the batch they are editing is gone with the hold.
+        await tx.shortlistItem.deleteMany({
+          where: {
+            applicationId: id,
+            decision: 'HOLD',
+            shortlist: { status: { in: ['DRAFT', 'RETURNED'] } },
+          },
+        });
         return { id, status: 'APPLIED' };
       }),
 

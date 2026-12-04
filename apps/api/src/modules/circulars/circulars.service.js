@@ -315,6 +315,13 @@ export function createCircularsService(deps) {
           : null,
         prisma.application.groupBy({ by: ['status'], where: { circularId: id }, _count: true }),
       ]);
+      const actions = allowedActions(ctx, c);
+      if (['PUBLISHED', 'CLOSED'].includes(c.status) && !actions.includes('sort')) {
+        const assigned = await prisma.circularAssignment.findFirst({
+          where: { circularId: id, userId: ctx.userId, role: 'CV_SORTER', removedAt: null },
+        });
+        if (assigned || can(ctx, 'application.sort')) actions.push('sort');
+      }
       return {
         ...c,
         deadline: c.deadline.toISOString().slice(0, 10),
@@ -324,7 +331,7 @@ export function createCircularsService(deps) {
         formVersionId: submission?.versionId ?? null,
         snapshot: submission?.version.snapshot ?? null,
         counts: Object.fromEntries(pipeline.map((g) => [g.status, g._count])),
-        allowedActions: allowedActions(ctx, c),
+        allowedActions: actions,
       };
     },
 
