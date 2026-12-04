@@ -42,8 +42,68 @@ export const reminders = {
   },
 };
 
+/** Order and names of the groups on My tasks. Kinds not listed here come last, under their own name. */
+const KINDS = [
+  ['circular.approve', 'Approve circular'],
+  ['shortlist.approve', 'Approve shortlist'],
+  ['applications.sort', 'Sort applications'],
+  ['feedback.submit', 'Give feedback'],
+  ['ceo.choice', 'Choose: take the final interview?'],
+  ['ceo.decide', 'Final decision'],
+  ['noshow.decide', 'Re-invite or reject'],
+  ['invitation.expired', 'Re-invite or reject'],
+  ['routing.blocked', 'Routing blocked'],
+];
+const ORDER = new Map(KINDS.map(([k], i) => [k, i]));
+const LABEL = new Map(KINDS);
+
+const item = (r) => ({
+  id: r.id,
+  kind: r.kind,
+  title: r.title,
+  actionUrl: r.actionUrl,
+  waitingSince: r.dueFrom,
+  escalated: Boolean(r.escalatedAt),
+  ...(r.recipient ? { owner: r.recipient.name } : {}),
+});
+
+function group(rows) {
+  const byLabel = new Map();
+  for (const r of rows) {
+    const label = LABEL.get(r.kind) ?? r.kind;
+    const g = byLabel.get(label) ?? {
+      kind: r.kind,
+      label,
+      order: ORDER.get(r.kind) ?? 99,
+      items: [],
+    };
+    g.items.push(item(r));
+    byLabel.set(label, g);
+  }
+  return [...byLabel.values()].sort((a, b) => a.order - b.order).map(({ order: _o, ...g }) => g);
+}
+
 export function createRemindersService({ prisma }) {
   return {
+    /** My tasks, grouped in the fixed order of the design. */
+    async groupsMine(userId) {
+      return group(await this.listMine(userId));
+    },
+
+    countMine: (userId) =>
+      prisma.reminder.count({ where: { recipientUserId: userId, status: 'ACTIVE' } }),
+
+    /** Tasks other people ignored for too long: HR follows them up. */
+    async escalated() {
+      const rows = await prisma.reminder.findMany({
+        where: { status: 'ACTIVE', escalatedAt: { not: null } },
+        include: { recipient: { select: { name: true } } },
+        orderBy: { dueFrom: 'asc' },
+        take: 200,
+      });
+      return group(rows);
+    },
+
     listMine: (userId) =>
       prisma.reminder.findMany({
         where: { recipientUserId: userId, status: 'ACTIVE' },

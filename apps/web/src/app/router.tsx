@@ -29,6 +29,7 @@ import { RulesPage } from '@/features/ops/RulesPage';
 import { ScheduledPage } from '@/features/ops/ScheduledPage';
 import { DeliveriesPage } from '@/features/ops/DeliveriesPage';
 import { ChannelsPage } from '@/features/channels/ChannelsPage';
+import { AuditPage } from '@/features/tasks/AuditPage';
 import { CircularsPage } from '@/features/circulars/CircularsPage';
 import { CircularFormPage } from '@/features/circulars/CircularFormPage';
 import { CircularDetailPage } from '@/features/circulars/CircularDetailPage';
@@ -148,6 +149,7 @@ function adminRoutes() {
     { path: 'admin/templates/:id', element: <TemplateEditorPage /> },
     { path: 'admin/forms/:id', element: <FormEditorPage /> },
     { path: 'me/delegations', element: <DelegationsPage /> },
+    { path: 'audit', element: <AuditPage /> },
     { path: 'me/channels', element: <ChannelsPage /> },
   ];
 }

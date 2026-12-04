@@ -72,6 +72,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Monitoring',
     icon: ScrollText,
-    items: [{ label: 'Delegations', to: '/app/me/delegations', any: ['payroll.approve'] }],
+    items: [
+      { label: 'Audit log', to: '/app/audit', any: ['audit.view'] },
+      { label: 'Delegations', to: '/app/me/delegations', any: ['payroll.approve'] },
+    ],
   },
 ];

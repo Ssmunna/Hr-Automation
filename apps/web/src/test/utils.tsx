@@ -61,6 +61,7 @@ export const baseHandlers = {
   'GET /notifications/unread-count': { body: { data: { count: 0 } } },
   'GET /notifications/mine': { body: { data: [], meta: { page: 1, pageSize: 6, total: 0 } } },
   'GET /tasks/mine': { body: { data: [] } },
+  'GET /tasks/mine/count': { body: { data: { count: 0 } } },
 };
 
 export function renderApp(initial: string) {

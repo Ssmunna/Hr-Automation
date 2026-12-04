@@ -43,11 +43,11 @@ function useCounts() {
     refetchIntervalInBackground: false,
   });
   const tasks = useQuery({
-    queryKey: qk.tasks.mine,
-    queryFn: () => get<unknown[]>('/tasks/mine'),
+    queryKey: qk.tasks.count,
+    queryFn: () => get<{ count: number }>('/tasks/mine/count'),
     refetchInterval: POLL_MS,
   });
-  return { unread: unread.data?.count ?? 0, tasks: tasks.data?.length ?? 0 };
+  return { unread: unread.data?.count ?? 0, tasks: tasks.data?.count ?? 0 };
 }
 
 function Sidebar({

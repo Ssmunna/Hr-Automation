@@ -170,6 +170,6 @@ describe.skipIf(!hasDb)('reminders and digest (RM-01 … RM-05)', () => {
     const res = await request(ctx.app)
       .get('/api/v1/tasks/mine')
       .set('Cookie', await sessionCookie(ctx, user.id));
-    expect(res.body.data.map((r) => r.title)).toEqual(['Task mine']);
+    expect(res.body.data.flatMap((g) => g.items.map((r) => r.title))).toEqual(['Task mine']);
   });
 });

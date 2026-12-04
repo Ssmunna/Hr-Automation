@@ -26,5 +26,9 @@ export const qk = {
     mine: (p?: unknown) => ['notifications', 'mine', p] as const,
     unread: ['notifications', 'unread'] as const,
   },
-  tasks: { mine: ['tasks', 'mine'] as const },
+  tasks: {
+    mine: ['tasks', 'mine'] as const,
+    count: ['tasks', 'count'] as const,
+    escalated: ['tasks', 'escalated'] as const,
+  },
 };
