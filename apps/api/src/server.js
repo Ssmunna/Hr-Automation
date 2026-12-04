@@ -3,6 +3,7 @@ import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { createChannels } from './modules/notifications/channels/index.js';
+import { cryptoFromEnv } from './lib/crypto.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues } from './queue/queues.js';
 import { buildApp } from './app.js';
@@ -12,6 +13,7 @@ const logger = createLogger({ level: env.LOG_LEVEL });
 const app = buildApp({
   env,
   logger,
+  crypto: cryptoFromEnv(env),
   channels: createChannels(env, logger),
   prisma: createPrisma(),
   queues: createQueues(bullConnection(env.REDIS_URL)),

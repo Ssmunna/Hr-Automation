@@ -6,6 +6,7 @@ import { createLogger } from '../../src/lib/logger.js';
 import { createMemoryStorage } from '../../src/lib/storage.js';
 import { createAuthService } from '../../src/modules/auth/auth.service.js';
 import { createAccessService } from '../../src/modules/auth/access.js';
+import { createCrypto } from '../../src/lib/crypto.js';
 import { hashPassword } from '../../src/lib/password.js';
 
 export const env = {
@@ -14,6 +15,11 @@ export const env = {
   APP_VERSION: 'test',
   SESSION_SECRET: 'x'.repeat(40),
 };
+
+/** Fixed keys for tests; a second key exists so rotation can be exercised. */
+export const testKeys = { k1: Buffer.alloc(32, 1), k2: Buffer.alloc(32, 2) };
+export const makeCrypto = (activeKid = 'k1') =>
+  createCrypto({ keys: testKeys, activeKid, blindKey: Buffer.alloc(32, 9) });
 
 export const hasDb = Boolean(process.env.DATABASE_URL);
 export const PASSWORD = 'correct horse battery';
@@ -60,10 +66,11 @@ export function makeApp(overrides = {}) {
   const prisma = overrides.prisma ?? (hasDb ? new PrismaClient() : undefined);
   const storage = overrides.storage ?? createMemoryStorage();
   const redis = overrides.redis ?? fakeRedis();
-  const app = buildApp({ env, logger, prisma, redis, storage, ...overrides });
+  const crypto = overrides.crypto ?? makeCrypto();
+  const app = buildApp({ env, logger, prisma, redis, storage, crypto, ...overrides });
   const access = createAccessService({ prisma, redis });
   const auth = createAuthService({ prisma, redis, access });
-  return { app, logs: lines, prisma, storage, redis, auth, access };
+  return { app, logs: lines, prisma, storage, redis, auth, access, crypto };
 }
 
 export async function createUser(prisma, email, { status = 'ACTIVE', password = PASSWORD } = {}) {

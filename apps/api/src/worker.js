@@ -4,6 +4,7 @@ import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { createChannels } from './modules/notifications/channels/index.js';
+import { cryptoFromEnv } from './lib/crypto.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues, QUEUES } from './queue/queues.js';
 import { collectProcessors } from './queue/registry.js';
@@ -16,6 +17,7 @@ const queues = createQueues(bullConnection(env.REDIS_URL));
 const deps = {
   env,
   logger,
+  crypto: cryptoFromEnv(env),
   prisma,
   queues,
   channels: createChannels(env, logger),

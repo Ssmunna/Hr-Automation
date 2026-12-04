@@ -24,6 +24,10 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // Key ring "kid:base64(32 bytes),…"; new writes use the active kid. The blind index key never changes.
+  SAF_ENC_KEYS: z.string().min(1),
+  SAF_ENC_ACTIVE_KID: z.string().min(1),
+  SAF_BLIND_INDEX_KEY: z.string().min(32),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
 });
 
