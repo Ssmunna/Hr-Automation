@@ -1,7 +1,7 @@
 import { AppError } from '../../lib/errors.js';
 import { clock } from '../../lib/time.js';
 import { audit } from '../audit/audit.service.js';
-import { getEvent } from '../notifications/events.registry.js';
+import { eventKeys, getEvent } from '../notifications/events.registry.js';
 import {
   assertCompiles,
   findUnknownVariables,
@@ -17,6 +17,15 @@ const GLOBAL_SAMPLE = globalVariables({
   recipientName: 'Sample Person',
 });
 const sampleFor = (eventKey) => ({ ...GLOBAL_SAMPLE, ...(getEvent(eventKey)?.sample ?? {}) });
+
+/** 'candidate.firstName' style paths of every value in a sample (arrays are one path: use {{#each}} for them). */
+function pathsOf(obj, prefix = '') {
+  return Object.entries(obj ?? {}).flatMap(([k, v]) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? pathsOf(v, `${prefix}${k}.`)
+      : [{ path: `${prefix}${k}`, example: Array.isArray(v) ? '(list)' : String(v ?? '') }],
+  );
+}
 
 const resolvePath = (obj, path) => path.split('.').reduce((v, k) => v?.[k], obj);
 
@@ -78,7 +87,7 @@ export async function renderVersion(prisma, version, channel, variables) {
   };
 }
 
-export function createTemplatesService({ prisma }) {
+export function createTemplatesService({ prisma, channels }) {
   const getVersion = async (tx, id) => {
     const v = await tx.messageTemplateVersion.findUnique({
       where: { id },
@@ -284,6 +293,109 @@ export function createTemplatesService({ prisma }) {
           reason: changeNote,
         });
         return after;
+      }),
+
+    /** The editable content of one version (draft or published). */
+    async readVersion(versionId) {
+      const v = await getVersion(prisma, versionId);
+      return {
+        id: v.id,
+        templateId: v.templateId,
+        version: v.version,
+        status: v.status,
+        subject: v.subject,
+        bodyHtml: v.bodyHtml,
+        bodyText: v.bodyText,
+        waTemplateName: v.waTemplateName,
+        waLanguage: v.waLanguage,
+        waParams: v.waParams,
+        publishedAt: v.publishedAt,
+        changeNote: v.changeNote,
+      };
+    },
+
+    /** Every notification event with the variables its templates may use (the editor's "Insert variable" menu). */
+    async events() {
+      const rows = await prisma.notificationEvent.findMany({ orderBy: { key: 'asc' } });
+      const names = new Map(rows.map((r) => [r.key, r]));
+      return eventKeys()
+        .filter((k) => names.has(k))
+        .map((k) => ({
+          key: k,
+          name: names.get(k).name,
+          category: names.get(k).category,
+          variables: pathsOf(sampleFor(k)),
+          secret: getEvent(k).secret ?? [],
+        }));
+    },
+
+    /** The editor's live check: the same rules as publishing, reported instead of thrown. */
+    async validate(versionId) {
+      const v = await getVersion(prisma, versionId);
+      try {
+        validateVersion(v.template, {
+          ...v,
+          bodyHtml: v.bodyHtml ? sanitizeEmailHtml(v.bodyHtml) : v.bodyHtml,
+        });
+        return { ok: true, errors: [] };
+      } catch (e) {
+        if (!(e instanceof AppError)) throw e;
+        return {
+          ok: false,
+          errors: e.details?.length
+            ? e.details.map((d) => ({ message: `${e.message}`, path: d.path }))
+            : [{ message: e.message }],
+        };
+      }
+    },
+
+    /** Sends the draft (or any version) to the editor's own email, with sample data. Never goes to a candidate. */
+    async testSend(ctx, versionId) {
+      const v = await getVersion(prisma, versionId);
+      if (v.template.channel !== 'EMAIL')
+        throw new AppError('INVALID_STATE', 'Only email templates can be test-sent');
+      const me = await prisma.user.findUnique({
+        where: { id: ctx.userId },
+        select: { email: true },
+      });
+      const rendered = await renderVersion(prisma, v, 'EMAIL', sampleFor(v.template.eventKey));
+      if (!channels?.EMAIL) throw new AppError('INTEGRATION_FAILED', 'Email is not connected');
+      await channels.EMAIL.send({
+        to: me.email,
+        subject: `[Test] ${rendered.subject}`,
+        html: rendered.html,
+        text: rendered.text,
+      });
+      await prisma.$transaction((tx) =>
+        audit(tx, ctx, {
+          action: 'template.test_send',
+          entityType: 'MessageTemplate',
+          entityId: v.templateId,
+          after: { version: v.version },
+        }),
+      );
+      return { sentTo: me.email };
+    },
+
+    setEnabled: (ctx, templateId, isEnabled) =>
+      prisma.$transaction(async (tx) => {
+        const t = await tx.messageTemplate.findFirst({
+          where: { id: templateId, deletedAt: null },
+        });
+        if (!t) throw new AppError('NOT_FOUND', 'Template not found');
+        const after = await tx.messageTemplate.update({
+          where: { id: templateId },
+          data: { isEnabled },
+          include: { versions: true },
+        });
+        await audit(tx, ctx, {
+          action: 'template.toggle',
+          entityType: 'MessageTemplate',
+          entityId: templateId,
+          before: { isEnabled: t.isEnabled },
+          after: { isEnabled },
+        });
+        return view(after);
       }),
 
     /** Renders any version (draft or published) with the event's sample data, or with `sample` merged on top. */

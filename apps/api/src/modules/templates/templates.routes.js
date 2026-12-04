@@ -86,5 +86,34 @@ export function templatesRouter(service) {
     async (req, res) =>
       res.json({ data: await service.preview(req.valid.params.id, req.valid.body.sample) }),
   );
+  router.get(
+    '/template-versions/:id',
+    ...manage,
+    validate({ params: uuidParam }),
+    async (req, res) => res.json({ data: await service.readVersion(req.valid.params.id) }),
+  );
+  router.get('/events', ...manage, async (_req, res) => res.json({ data: await service.events() }));
+  router.post(
+    '/template-versions/:id/validate',
+    ...manage,
+    validate({ params: uuidParam }),
+    async (req, res) => res.json({ data: await service.validate(req.valid.params.id) }),
+  );
+  router.post(
+    '/template-versions/:id/test-send',
+    ...manage,
+    validate({ params: uuidParam }),
+    async (req, res) =>
+      res.status(202).json({ data: await service.testSend(req.ctx, req.valid.params.id) }),
+  );
+  router.patch(
+    '/templates/:id',
+    ...manage,
+    validate({ params: intParam, body: z.object({ isEnabled: z.boolean() }) }),
+    async (req, res) =>
+      res.json({
+        data: await service.setEnabled(req.ctx, req.valid.params.id, req.valid.body.isEnabled),
+      }),
+  );
   return router;
 }
