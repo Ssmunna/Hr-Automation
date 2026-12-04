@@ -35,7 +35,7 @@ const maskedForAudit = (snapshot, answers) =>
  * Submissions: validate against the version the person saw, split sensitive answers into the encrypted column,
  * link uploaded files. Callers (circulars, applications, enrollment …) own the permission check and pass `tx`.
  */
-export function createSubmissionsService({ prisma, crypto }) {
+export function createSubmissionsService({ crypto }) {
   const versionOf = async (tx, id, { requirePublished = false } = {}) => {
     const v = await tx.formVersion.findUnique({ where: { id } });
     if (!v || !v.snapshot) throw new AppError('NOT_FOUND', 'Form version not found');
