@@ -27,3 +27,6 @@ export class AppError extends Error {
     return new AppError('VALIDATION_FAILED', 'Some fields are invalid', details);
   }
 }
+
+/** Thrown by job handlers when retrying cannot help. */
+export class PermanentError extends Error {}

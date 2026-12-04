@@ -9,6 +9,8 @@ const rows = [
   ['reminder.digest', 'Daily reminder digest', 'SYSTEM', 'USER:EAT'],
   ['reminder.escalated', 'Reminder escalated', 'SYSTEM', 'HR:EA'],
   ['integration.failed', 'Integration failed', 'SYSTEM', 'ADMIN:EA'],
+  ['scheduled_action.failed', 'Scheduled action failed', 'SYSTEM', 'ADMIN:EA'],
+  ['delegation.created', 'Approval delegated to you', 'SYSTEM', 'USER:EA'],
   ['circular.submitted', 'Circular submitted for approval', 'RECRUITMENT', 'HR:EAT'],
   ['circular.published', 'Circular published', 'RECRUITMENT', 'SUPERVISOR:EA'],
   ['circular.returned', 'Circular returned', 'RECRUITMENT', 'SUPERVISOR:EA'],

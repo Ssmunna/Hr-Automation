@@ -11,6 +11,11 @@ import { usersRouter } from './modules/users/users.routes.js';
 import { createUsersService } from './modules/users/users.service.js';
 import { delegationsRouter } from './modules/delegations/delegations.routes.js';
 import { createDelegationsService } from './modules/delegations/delegations.service.js';
+import { schedulerRouter } from './modules/scheduler/scheduler.routes.js';
+import { createSchedulerService } from './modules/scheduler/scheduler.service.js';
+import { remindersRouter } from './modules/reminders/reminders.routes.js';
+import { createRemindersService } from './modules/reminders/reminders.service.js';
+import { bullBoardRouter } from './modules/admin/bullBoard.js';
 import { filesRouter } from './modules/files/files.routes.js';
 import { createFilesService } from './modules/files/files.service.js';
 
@@ -24,6 +29,9 @@ export function buildRoutes(deps) {
   router.use(rolesRouter(createRolesService(deps)));
   router.use(usersRouter(createUsersService(deps)));
   router.use(delegationsRouter(createDelegationsService(deps)));
+  router.use(schedulerRouter(createSchedulerService(deps)));
+  router.use(remindersRouter(createRemindersService(deps)));
+  if (deps.queues) router.use('/admin/queues', ...bullBoardRouter(deps.queues));
   router.use(filesRouter(createFilesService({ ...deps, secret: deps.env.SESSION_SECRET })));
   return router;
 }

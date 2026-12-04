@@ -3,6 +3,7 @@ import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { createStorage } from './lib/storage.js';
+import { bullConnection, createQueues } from './queue/queues.js';
 import { buildApp } from './app.js';
 
 const env = loadEnv();
@@ -11,6 +12,7 @@ const app = buildApp({
   env,
   logger,
   prisma: createPrisma(),
+  queues: createQueues(bullConnection(env.REDIS_URL)),
   redis: createRedis(env.REDIS_URL),
   storage: createStorage({
     endpoint: env.MINIO_ENDPOINT,
