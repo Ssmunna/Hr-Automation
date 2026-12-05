@@ -76,10 +76,8 @@ describe('sorting page', () => {
     expect(await screen.findByText('BDT 35,000')).toBeInTheDocument();
     expect(screen.getByText('BBA in Marketing · Dhaka University · 2022')).toBeInTheDocument();
     expect(screen.getByText('Can join within 30 days')).toBeInTheDocument();
-    // the portfolio address can be opened in a new tab without leaving the CV
-    const open = screen.getByRole('link', {
-      name: /Open https:\/\/www.example.com\/me in a new tab/,
-    });
+    // the portfolio address itself is the link, and it opens in a new tab without leaving the CV
+    const open = screen.getByRole('link', { name: 'https://www.example.com/me' });
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', 'noopener noreferrer');
     expect(

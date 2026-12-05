@@ -266,11 +266,9 @@ describe('web addresses in answers', () => {
     value,
   });
 
-  it('get an Open button that loads the page in a new tab', () => {
+  it('are links themselves and load the page in a new tab', () => {
     render(<ReadOnlySubmission items={[item('https://www.example.com/me')]} />);
-    const open = screen.getByRole('link', {
-      name: /Open https:\/\/www.example.com\/me in a new tab/,
-    });
+    const open = screen.getByRole('link', { name: 'https://www.example.com/me' });
     expect(open).toHaveAttribute('href', 'https://www.example.com/me');
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', 'noopener noreferrer');
