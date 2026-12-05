@@ -49,6 +49,19 @@ export function circularsRouter(service, deps) {
     async (req, res) =>
       res.json({ data: await service.update(req.ctx, req.valid.params.id, req.valid.body) }),
   );
+  router.put(
+    '/circulars/:id/shortlist-auto-approve',
+    ...view,
+    validate({ ...id, body: z.object({ hours: z.number().int().min(1).max(168).nullable() }) }),
+    async (req, res) =>
+      res.json({
+        data: await service.setShortlistAutoApprove(
+          req.ctx,
+          req.valid.params.id,
+          req.valid.body.hours,
+        ),
+      }),
+  );
   router.delete('/circulars/:id', ...view, validate(id), async (req, res) => {
     await service.remove(req.ctx, req.valid.params.id);
     res.status(204).end();

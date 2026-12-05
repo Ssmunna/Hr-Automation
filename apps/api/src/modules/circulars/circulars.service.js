@@ -363,6 +363,27 @@ export function createCircularsService(deps) {
       };
     },
 
+    /**
+     * Turns on "approve the shortlist yourself if nobody acts within N hours" for this circular (null turns it off).
+     * Only people who may approve shortlists decide that. Shortlists already waiting keep the time they were given.
+     */
+    async setShortlistAutoApprove(ctx, id, hours) {
+      if (!can(ctx, 'shortlist.approve'))
+        throw new AppError('FORBIDDEN', 'Only HR or the CEO can change automatic approval');
+      return prisma.$transaction(async (tx) => {
+        const c = await load(tx, ctx, id);
+        await tx.circular.update({ where: { id }, data: { shortlistAutoApproveHours: hours } });
+        await audit(tx, ctx, {
+          action: 'circular.shortlist_auto_approve',
+          entityType: 'Circular',
+          entityId: id,
+          before: { hours: c.shortlistAutoApproveHours },
+          after: { hours },
+        });
+        return { shortlistAutoApproveHours: hours };
+      });
+    },
+
     async update(ctx, id, input) {
       return prisma.$transaction(async (tx) => {
         const c = await load(tx, ctx, id);

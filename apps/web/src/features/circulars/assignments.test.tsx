@@ -145,3 +145,60 @@ describe('assignments tab', () => {
     expect(screen.queryByLabelText('Add a CV sorter')).not.toBeInTheDocument();
   });
 });
+
+describe('automatic shortlist approval setting', () => {
+  const asApprover = {
+    ...base,
+    'GET /auth/me': {
+      body: meBody({ permissions: ['circular.view', 'circular.assign', 'shortlist.approve'] }),
+    },
+    'GET /circulars/c1/assignments': { body: { data: view() } },
+  };
+
+  it('HR picks a time limit or Never; each choice is saved', async () => {
+    const calls = mockApi({
+      ...asApprover,
+      'GET /circulars/c1': { body: { data: { ...detail, shortlistAutoApproveHours: null } } },
+      'PUT /circulars/c1/shortlist-auto-approve': { body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/circulars/c1');
+    await user.click(await screen.findByRole('tab', { name: 'Assignments' }));
+    const card = await screen.findByRole('region', { name: 'Shortlist approval' });
+    const select = within(card).getByLabelText('Approve it automatically if nobody acts within');
+    expect(select).toHaveValue('off');
+    await user.selectOptions(select, '24');
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ hours: 24 }),
+    );
+  });
+
+  it('shows the current limit (even an unusual one) and Never sends null', async () => {
+    const calls = mockApi({
+      ...asApprover,
+      'GET /circulars/c1': { body: { data: { ...detail, shortlistAutoApproveHours: 36 } } },
+      'PUT /circulars/c1/shortlist-auto-approve': { body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/circulars/c1');
+    await user.click(await screen.findByRole('tab', { name: 'Assignments' }));
+    const select = await screen.findByLabelText('Approve it automatically if nobody acts within');
+    expect(select).toHaveValue('36');
+    await user.selectOptions(select, 'off');
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ hours: null }),
+    );
+  });
+
+  it('is not shown to someone who cannot approve shortlists', async () => {
+    mockApi({
+      ...base,
+      'GET /circulars/c1/assignments': { body: { data: view() } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/circulars/c1');
+    await user.click(await screen.findByRole('tab', { name: 'Assignments' }));
+    await screen.findByRole('region', { name: 'CV sorters' });
+    expect(screen.queryByRole('region', { name: 'Shortlist approval' })).not.toBeInTheDocument();
+  });
+});

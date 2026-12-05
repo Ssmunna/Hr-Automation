@@ -27,6 +27,15 @@ const DAY_MS = 24 * 3600 * 1000;
 export const dhakaDate = (instant = clock.now()) =>
   new Date(instant.getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "6 Dec, 3:00 PM" in Dhaka time, for short messages and task titles. */
+export function dhakaStamp(instant) {
+  const d = new Date(instant.getTime() + DHAKA_OFFSET_MS);
+  const h = d.getUTCHours();
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** The instant Dhaka's calendar day starts (00:00 +06:00). */
 export const startOfDhakaDay = (isoDate) => new Date(`${isoDate}T00:00:00+06:00`);
 

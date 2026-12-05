@@ -29,6 +29,7 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { statusInfo } from '@/lib/status';
 import { qk } from '@/lib/queryKeys';
 import { useAction } from '@/features/admin/hooks';
+import { AutoApproveCard } from './AutoApproveCard';
 import { AssignmentsPanel } from './AssignmentsPanel';
 import { EMPLOYMENT, WORK_MODE, useAssignments, useCircular, type CircularDetail } from './hooks';
 
@@ -343,7 +344,14 @@ function DetailContent() {
           {can('share') && <ShareButtons id={c.id} />}
         </div>
       )}
-      {tab === 'assignments' && <AssignmentsPanel circularId={c.id} />}
+      {tab === 'assignments' && (
+        <>
+          <Can perm="shortlist.approve">
+            <AutoApproveCard circularId={c.id} hours={c.shortlistAutoApproveHours} />
+          </Can>
+          <AssignmentsPanel circularId={c.id} />
+        </>
+      )}
       {tab === 'pipeline' && (
         <Panel title="Applications by status">
           {pipelineTotal === 0 ? (

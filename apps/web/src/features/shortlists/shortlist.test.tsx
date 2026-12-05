@@ -19,6 +19,7 @@ const batch = (over = {}) => ({
   status: 'SUBMITTED',
   version: 3,
   circular: { id: 'c1', title: 'Digital Marketing Executive', code: 'CIR-2026-001' },
+  autoApproveAt: null,
   decidedAt: null,
   decidedBy: null,
   returnComment: null,
@@ -85,6 +86,26 @@ describe('shortlist approval', () => {
     renderApp('/app/circulars/c1/shortlist');
     expect(await screen.findByText('No interviewer is assigned')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve and send invitations' })).toBeDisabled();
+  });
+
+  it('says when a waiting shortlist approves itself, and shows SAF as the approver afterwards', async () => {
+    mockApi(base(batch({ autoApproveAt: '2026-12-08T09:00:00.000Z' })));
+    const first = renderApp('/app/circulars/c1/shortlist');
+    expect(await screen.findByText('This shortlist approves itself')).toBeInTheDocument();
+    expect(screen.getByText(/SAF approves it on .*8 Dec 2026/)).toBeInTheDocument();
+    first.unmount();
+    mockApi(
+      base(
+        batch({
+          status: 'APPROVED',
+          decidedBy: 'SAF (automatic approval)',
+          decidedAt: '2026-12-08T09:00:00.000Z',
+        }),
+      ),
+    );
+    renderApp('/app/circulars/c1/shortlist');
+    expect(await screen.findByText(/Approved by SAF \(automatic approval\)/)).toBeInTheDocument();
+    expect(screen.queryByText('This shortlist approves itself')).not.toBeInTheDocument();
   });
 
   it('after a decision it shows who approved and disables the buttons', async () => {

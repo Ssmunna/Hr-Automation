@@ -49,6 +49,7 @@ export interface CircularDetail {
   deadline: string;
   status: CircularStatus;
   returnComment: string | null;
+  shortlistAutoApproveHours: number | null;
   createdById: string;
   version: number;
   publishedAt: string | null;

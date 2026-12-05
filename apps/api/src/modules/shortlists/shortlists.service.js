@@ -8,6 +8,7 @@ import { reminders } from '../reminders/reminders.service.js';
 import { transition } from '../applications/transitions.js';
 import { inviteToBook } from '../interviews/invitations.service.js';
 import { createRejectionsService } from '../rejections/rejections.service.js';
+import { createSchedulerService } from '../scheduler/scheduler.service.js';
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -16,6 +17,9 @@ const DAY_MS = 24 * HOUR_MS;
 export function createShortlistsService(deps) {
   const { prisma } = deps;
   const rejections = createRejectionsService(deps);
+  const scheduler = createSchedulerService(deps);
+  /** The automatic approval: SAF acts as itself, with no person behind it. */
+  const SYSTEM_NAME = 'SAF (automatic approval)';
 
   /** Who may read a batch: approvers, people who see the circular's applications, and the circular's assigned sorters. */
   async function load(tx, ctx, id) {
@@ -27,6 +31,7 @@ export function createShortlistsService(deps) {
       },
     });
     if (!s) throw new AppError('NOT_FOUND', 'Shortlist not found');
+    if (ctx.system) return s; // the automatic approval needs no reading permission
     const mayApprove = check(ctx.access, 'shortlist.approve').allowed;
     const mayView = check(ctx.access, 'application.view', {
       departmentId: s.circular.departmentId,
@@ -107,8 +112,10 @@ export function createShortlistsService(deps) {
       version: s.version,
       circular: { id: s.circularId, title: s.circular.title, code: s.circular.code },
       submittedAt: s.submittedAt,
+      // set only while the shortlist waits and the circular has automatic approval switched on
+      autoApproveAt: s.status === 'SUBMITTED' ? s.autoApproveAt : null,
       decidedAt: s.decidedAt,
-      decidedBy: s.decidedBy?.name ?? null,
+      decidedBy: decidedByName(s),
       returnComment: s.returnComment,
       shortlisted: shortlisted.map(row),
       notShortlisted: items.filter((i) => i.decision === 'NOT_SHORTLIST').map(row),
@@ -141,8 +148,9 @@ export function createShortlistsService(deps) {
       batchNo: s.batchNo,
       status: s.status,
       submittedAt: s.submittedAt,
+      autoApproveAt: s.status === 'SUBMITTED' ? s.autoApproveAt : null,
       decidedAt: s.decidedAt,
-      decidedBy: s.decidedBy?.name ?? null,
+      decidedBy: decidedByName(s),
       counts: {
         shortlisted: s.items.filter((i) => i.decision === 'SHORTLIST').length,
         notShortlisted: s.items.filter((i) => i.decision === 'NOT_SHORTLIST').length,
@@ -151,13 +159,17 @@ export function createShortlistsService(deps) {
     }));
   }
 
+  /** The person who decided, or SAF itself when the timer approved it. */
+  const decidedByName = (s) =>
+    s.decidedBy?.name ?? (s.status === 'APPROVED' && s.autoApproveActionId ? SYSTEM_NAME : null);
+
   const alreadyHandled = (s) =>
     new AppError(
       'INVALID_STATE',
       s.decidedBy
         ? `Already ${s.status === 'APPROVED' ? 'approved' : 'handled'} by ${s.decidedBy.name}`
         : 'This shortlist is not waiting for a decision',
-      { status: s.status, decidedBy: s.decidedBy?.name ?? null, decidedAt: s.decidedAt },
+      { status: s.status, decidedBy: decidedByName(s), decidedAt: s.decidedAt },
     );
 
   /** Locks the batch row so two approvers (or approve and return) cannot both act. */
@@ -178,8 +190,10 @@ export function createShortlistsService(deps) {
 
   async function approve(ctx, id, { version }) {
     const actions = [];
+    let autoActionId = null;
     const result = await prisma.$transaction(async (tx) => {
       const s = await lockSubmitted(tx, ctx, id);
+      autoActionId = s.autoApproveActionId;
       if (version != null && version !== s.version)
         throw new AppError('CONFLICT', 'The shortlist changed. Reload and try again.');
       const items = await tx.shortlistItem.findMany({ where: { shortlistId: id } });
@@ -238,7 +252,7 @@ export function createShortlistsService(deps) {
         where: { id },
         data: {
           status: 'APPROVED',
-          decidedById: ctx.userId,
+          decidedById: ctx.userId ?? null,
           onBehalfOfUserId: ctx.onBehalfOfUserId ?? null,
           decidedAt: clock.now(),
           version: { increment: 1 },
@@ -249,12 +263,12 @@ export function createShortlistsService(deps) {
         entityType: 'Shortlist',
         entityId: id,
       });
-      const decider = await tx.user.findUnique({
-        where: { id: ctx.userId },
-        select: { name: true },
-      });
+      const decider = ctx.system
+        ? { name: SYSTEM_NAME }
+        : await tx.user.findUnique({ where: { id: ctx.userId }, select: { name: true } });
       await audit(tx, ctx, {
         action: 'shortlist.approve',
+        reason: ctx.system ? 'auto_approve' : undefined,
         entityType: 'Shortlist',
         entityId: id,
         after: { invited: invited.length, rejected: rejected.length, skipped: skipped.length },
@@ -287,12 +301,32 @@ export function createShortlistsService(deps) {
       return { shortlist: { id, status: 'APPROVED' }, invited, rejected, skipped };
     });
     await rejections.enqueue(actions);
+    // A person got there first: the timer has nothing left to do.
+    if (autoActionId && !ctx.system)
+      await scheduler.cancelFor(ctx, autoActionId, 'The shortlist was decided by a person');
+    return result;
+  }
+
+  /**
+   * Approves a submitted shortlist nobody decided in time (scheduled action `shortlist.auto_approve`). Does nothing if a
+   * person already approved or returned it. Needs an interviewer on the circular, like any approval.
+   */
+  async function autoApprove(id) {
+    const s = await prisma.shortlist.findUnique({ where: { id }, select: { status: true } });
+    if (!s || s.status !== 'SUBMITTED') return 'skipped';
+    const result = await approve(
+      { system: true, userId: null, requestId: `auto-${id.slice(0, 31)}` },
+      id,
+      {},
+    );
     return result;
   }
 
   async function returnBatch(ctx, id, { comment }) {
-    return prisma.$transaction(async (tx) => {
+    let autoActionId = null;
+    const result = await prisma.$transaction(async (tx) => {
       const s = await lockSubmitted(tx, ctx, id);
+      autoActionId = s.autoApproveActionId;
       const items = await tx.shortlistItem.findMany({
         where: { shortlistId: id, decision: 'SHORTLIST' },
       });
@@ -344,7 +378,10 @@ export function createShortlistsService(deps) {
       );
       return { id, status: 'RETURNED' };
     });
+    if (autoActionId)
+      await scheduler.cancelFor(ctx, autoActionId, 'The shortlist was returned by a person');
+    return result;
   }
 
-  return { detail, listForCircular, approve, return: returnBatch };
+  return { detail, listForCircular, approve, return: returnBatch, autoApprove };
 }

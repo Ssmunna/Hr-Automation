@@ -85,35 +85,36 @@ enum LeadStatus {
 // --------------------------------- CIRCULARS ---------------------------------
 
 model Circular {
-  id                   String         @id @default(uuid(7)) @db.Uuid
-  code                 String         @unique @db.VarChar(20) // CIR-2026-014, shown to staff and in leads' subject matching
-  slug                 String         @unique @db.VarChar(140) // backend-engineer-nodejs-cir-2026-014
-  title                String         @db.VarChar(160)
-  departmentId         Int            @map("department_id")
-  designationKey       String?        @map("designation_key") @db.VarChar(80) // later picks the letter template (D2)
-  isTechRole           Boolean        @default(false) @map("is_tech_role")
-  workMode             WorkMode       @default(ON_SITE) @map("work_mode")
-  employmentType       EmploymentType @default(FULL_TIME) @map("employment_type")
-  vacancies            Int            @default(1)
-  salaryMin            Decimal?       @map("salary_min") @db.Decimal(14, 2)
-  salaryMax            Decimal?       @map("salary_max") @db.Decimal(14, 2)
-  showSalary           Boolean        @default(false) @map("show_salary")
-  deadline             DateTime       @db.Date // applications accepted until 23:59 Dhaka on this date
-  officeLocationId     Int?           @map("office_location_id") // default interview place
-  applicationFormId    Int?           @map("application_form_id") // null → department variant → application.default
-  circularSubmissionId String?        @unique @map("circular_submission_id") @db.Uuid // answers of the circular form (qualifications, responsibilities …)
-  status               CircularStatus @default(DRAFT)
-  createdById          String         @map("created_by_id") @db.Uuid
-  submittedAt          DateTime?      @map("submitted_at") @db.Timestamptz(3)
-  approvedById         String?        @map("approved_by_id") @db.Uuid
-  publishedAt          DateTime?      @map("published_at") @db.Timestamptz(3)
-  returnedAt           DateTime?      @map("returned_at") @db.Timestamptz(3)
-  returnComment        String?        @map("return_comment") @db.VarChar(1000)
-  closedAt             DateTime?      @map("closed_at") @db.Timestamptz(3)
-  closedById           String?        @map("closed_by_id") @db.Uuid // null = closed by the deadline job
-  version              Int            @default(1) // optimistic lock for edits
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                        String         @id @default(uuid(7)) @db.Uuid
+  code                      String         @unique @db.VarChar(20) // CIR-2026-014, shown to staff and in leads' subject matching
+  slug                      String         @unique @db.VarChar(140) // backend-engineer-nodejs-cir-2026-014
+  title                     String         @db.VarChar(160)
+  departmentId              Int            @map("department_id")
+  designationKey            String?        @map("designation_key") @db.VarChar(80) // later picks the letter template (D2)
+  isTechRole                Boolean        @default(false) @map("is_tech_role")
+  workMode                  WorkMode       @default(ON_SITE) @map("work_mode")
+  employmentType            EmploymentType @default(FULL_TIME) @map("employment_type")
+  vacancies                 Int            @default(1)
+  salaryMin                 Decimal?       @map("salary_min") @db.Decimal(14, 2)
+  salaryMax                 Decimal?       @map("salary_max") @db.Decimal(14, 2)
+  showSalary                Boolean        @default(false) @map("show_salary")
+  deadline                  DateTime       @db.Date // applications accepted until 23:59 Dhaka on this date
+  officeLocationId          Int?           @map("office_location_id") // default interview place
+  applicationFormId         Int?           @map("application_form_id") // null → department variant → application.default
+  circularSubmissionId      String?        @unique @map("circular_submission_id") @db.Uuid // answers of the circular form (qualifications, responsibilities …)
+  status                    CircularStatus @default(DRAFT)
+  createdById               String         @map("created_by_id") @db.Uuid
+  submittedAt               DateTime?      @map("submitted_at") @db.Timestamptz(3)
+  approvedById              String?        @map("approved_by_id") @db.Uuid
+  publishedAt               DateTime?      @map("published_at") @db.Timestamptz(3)
+  returnedAt                DateTime?      @map("returned_at") @db.Timestamptz(3)
+  returnComment             String?        @map("return_comment") @db.VarChar(1000)
+  shortlistAutoApproveHours Int?           @map("shortlist_auto_approve_hours") // null = off; a submitted shortlist nobody decides is approved after this many hours
+  closedAt                  DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closedById                String?        @map("closed_by_id") @db.Uuid // null = closed by the deadline job
+  version                   Int            @default(1) // optimistic lock for edits
+  createdAt                 DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   department         Department           @relation(fields: [departmentId], references: [id])
   officeLocation     OfficeLocation?      @relation(fields: [officeLocationId], references: [id])
@@ -275,19 +276,21 @@ model ApplicationStatusHistory {
 /// One editable (DRAFT / RETURNED) batch per circular; while a batch waits
 /// for approval, new marks go into the next draft batch.
 model Shortlist {
-  id               String          @id @default(uuid(7)) @db.Uuid
-  circularId       String          @map("circular_id") @db.Uuid
-  batchNo          Int             @map("batch_no")
-  status           ShortlistStatus @default(DRAFT)
-  createdById      String          @map("created_by_id") @db.Uuid
-  submittedById    String?         @map("submitted_by_id") @db.Uuid
-  submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(3)
-  decidedById      String?         @map("decided_by_id") @db.Uuid // HR or CEO, whoever was first
-  onBehalfOfUserId String?         @map("on_behalf_of_user_id") @db.Uuid
-  decidedAt        DateTime?       @map("decided_at") @db.Timestamptz(3)
-  returnComment    String?         @map("return_comment") @db.VarChar(1000)
-  version          Int             @default(1)
-  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  circularId          String          @map("circular_id") @db.Uuid
+  batchNo             Int             @map("batch_no")
+  status              ShortlistStatus @default(DRAFT)
+  createdById         String          @map("created_by_id") @db.Uuid
+  submittedById       String?         @map("submitted_by_id") @db.Uuid
+  submittedAt         DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  decidedById         String?         @map("decided_by_id") @db.Uuid // HR or CEO, whoever was first
+  onBehalfOfUserId    String?         @map("on_behalf_of_user_id") @db.Uuid
+  decidedAt           DateTime?       @map("decided_at") @db.Timestamptz(3)
+  returnComment       String?         @map("return_comment") @db.VarChar(1000)
+  autoApproveAt       DateTime?       @map("auto_approve_at") @db.Timestamptz(3) // when it approves itself, if nobody decides first
+  autoApproveActionId String?         @map("auto_approve_action_id") @db.Uuid
+  version             Int             @default(1)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   circular  Circular        @relation(fields: [circularId], references: [id])
   decidedBy User?           @relation("ShortlistDecidedBy", fields: [decidedById], references: [id])

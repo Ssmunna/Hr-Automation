@@ -1,11 +1,12 @@
 import { AppError } from '../../lib/errors.js';
-import { clock } from '../../lib/time.js';
+import { clock, dhakaStamp } from '../../lib/time.js';
 import { emit } from '../../lib/outbox.js';
 import { createFileToken } from '../../lib/signedLink.js';
 import { audit } from '../audit/audit.service.js';
 import { check } from '../auth/policy.js';
 import { reminders } from '../reminders/reminders.service.js';
 import { transition } from '../applications/transitions.js';
+import { createSchedulerService } from '../scheduler/scheduler.service.js';
 
 const EDITABLE = ['DRAFT', 'RETURNED'];
 const MARKED = ['DRAFT', 'RETURNED', 'SUBMITTED']; // an application in any of these batches is not in the queue
@@ -22,14 +23,23 @@ const HIDDEN_KEYS = new Set([
   'consent_whatsapp',
 ]);
 
-export function createSortingService({ prisma, env }) {
+export function createSortingService(deps) {
+  const { prisma, env } = deps;
+  const scheduler = createSchedulerService(deps);
   const isHr = (ctx) => check(ctx.access, 'application.sort').allowed;
 
   /** HR, or a sorter with an active assignment on this circular. Anyone else gets 404: they cannot see it exists. */
   async function loadSortable(tx, ctx, circularId) {
     const c = await tx.circular.findUnique({
       where: { id: circularId },
-      select: { id: true, title: true, code: true, status: true, departmentId: true },
+      select: {
+        id: true,
+        title: true,
+        code: true,
+        status: true,
+        departmentId: true,
+        shortlistAutoApproveHours: true,
+      },
     });
     const assigned =
       c &&
@@ -293,8 +303,9 @@ export function createSortingService({ prisma, env }) {
       }),
 
     /** Sends the batch to HR and the CEO. Shortlisted candidates wait as SHORTLIST_PENDING; the rest stay APPLIED until approval. */
-    submit: (ctx, circularId) =>
-      prisma.$transaction(async (tx) => {
+    submit: async (ctx, circularId) => {
+      let autoAction = null;
+      const result = await prisma.$transaction(async (tx) => {
         const c = await loadSortable(tx, ctx, circularId);
         const batch = await editableBatch(tx, circularId);
         const items = batch
@@ -312,16 +323,37 @@ export function createSortingService({ prisma, env }) {
             from: ['APPLIED'],
             meta: { shortlistId: batch.id },
           });
-        await tx.shortlist.update({
+        // Automatic approval: if the circular has a time limit, the shortlist approves itself when it runs out.
+        const hours = c.shortlistAutoApproveHours;
+        const submittedAt = clock.now();
+        const autoApproveAt = hours ? new Date(submittedAt.getTime() + hours * 3600 * 1000) : null;
+        const updated = await tx.shortlist.update({
           where: { id: batch.id },
           data: {
             status: 'SUBMITTED',
             submittedById: ctx.userId,
-            submittedAt: clock.now(),
+            submittedAt,
             returnComment: null,
             version: { increment: 1 },
+            autoApproveAt,
+            autoApproveActionId: null,
           },
         });
+        if (autoApproveAt) {
+          autoAction = await scheduler.schedule(tx, {
+            type: 'shortlist.auto_approve',
+            entityType: 'Shortlist',
+            entityId: batch.id,
+            runAt: autoApproveAt,
+            payload: { shortlistId: batch.id },
+            idempotencyKey: `shortlist.auto_approve:${batch.id}:${updated.version}`,
+            createdById: ctx.userId,
+          });
+          await tx.shortlist.update({
+            where: { id: batch.id },
+            data: { autoApproveActionId: autoAction.id },
+          });
+        }
         const approvers = await tx.user.findMany({
           where: {
             status: 'ACTIVE',
@@ -335,7 +367,7 @@ export function createSortingService({ prisma, env }) {
             entityType: 'Shortlist',
             entityId: batch.id,
             recipientUserId: u.id,
-            title: `Approve shortlist: ${c.title}`,
+            title: `Approve shortlist: ${c.title}${autoApproveAt ? ` (approves itself ${dhakaStamp(autoApproveAt)} if nobody acts)` : ''}`,
             actionUrl: `/app/circulars/${circularId}/shortlist`,
           });
         const stillToSort = await tx.application.count({ where: queueWhere(circularId) });
@@ -360,6 +392,7 @@ export function createSortingService({ prisma, env }) {
             code: c.code,
             shortlistedCount: shortlist.length,
             notShortlistedCount: notShortlist.length,
+            autoApproveAt: autoApproveAt?.toISOString() ?? null,
             actionUrl: `/app/circulars/${circularId}/shortlist`,
           },
         );
@@ -368,7 +401,12 @@ export function createSortingService({ prisma, env }) {
           shortlisted: shortlist.length,
           notShortlisted: notShortlist.length,
           onHold: items.length - shortlist.length - notShortlist.length,
+          autoApproveAt,
         };
-      }),
+      });
+      // After the commit; the scheduler's 5-minute reconcile repairs a failure here.
+      if (autoAction) await scheduler.enqueue(autoAction).catch(() => {});
+      return result;
+    },
   };
 }

@@ -25,6 +25,8 @@ interface Batch {
   status: 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'APPROVED';
   version: number;
   circular: { id: string; title: string; code: string };
+  /** When SAF approves it by itself, if nobody decides first (only while it waits). */
+  autoApproveAt: string | null;
   decidedAt: string | null;
   decidedBy: string | null;
   returnComment: string | null;
@@ -134,6 +136,12 @@ function ShortlistContent() {
           {b.decidedAt ? ` at ${formatDateTime(b.decidedAt)}` : ''}. {b.shortlisted.length}{' '}
           interview invitation{b.shortlisted.length === 1 ? ' is' : 's are'} on{' '}
           {b.shortlisted.length === 1 ? 'its' : 'their'} way.
+        </Banner>
+      )}
+      {waiting && b.autoApproveAt && (
+        <Banner kind="teal" className="mb-4" title="This shortlist approves itself">
+          If nobody approves or returns it first, SAF approves it on{' '}
+          {formatDateTime(b.autoApproveAt)} and the interview invitations go out then.
         </Banner>
       )}
       {b.status === 'RETURNED' && (
