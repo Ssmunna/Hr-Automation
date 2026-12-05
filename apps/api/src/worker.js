@@ -53,6 +53,12 @@ for (const [queue, processors] of collectProcessors(deps)) {
 }
 
 await upsertSchedules(deps);
+// Self-heal: if the repeating jobs ever go missing from Redis (flush, a crash between runs), put them back.
+// Without the relay no outbox event, and so no email, ever leaves the system. upsert is idempotent.
+const healTimer = setInterval(() => {
+  upsertSchedules(deps).catch((err) => logger.error({ err: err.message }, 'schedule heal failed'));
+}, 30_000);
+healTimer.unref();
 logger.info({ queues: workers.map((w) => w.name) }, 'saf-worker started');
 
 // PM2 sends SIGTERM on reload: finish active jobs (graceful timeout 30 s), then exit.
