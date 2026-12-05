@@ -65,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
         to: '/app/admin/notifications',
         any: ['notification_rule.manage'],
       },
+      { label: 'Integrations', to: '/app/admin/integrations', any: ['integration.manage'] },
       { label: 'Scheduled actions', to: '/app/admin/scheduled', any: ['job.monitor'] },
       { label: 'Delivery log', to: '/app/admin/deliveries', any: ['job.monitor'] },
     ],

@@ -4,19 +4,24 @@ import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { createChannels } from './modules/notifications/channels/index.js';
 import { cryptoFromEnv } from './lib/crypto.js';
+import { createRuntimeConfig } from './lib/runtimeConfig.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues } from './queue/queues.js';
 import { buildApp } from './app.js';
 
 const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL });
+const crypto = cryptoFromEnv(env);
+const prisma = createPrisma();
+const runtimeConfig = createRuntimeConfig({ prisma, crypto, env });
 const app = buildApp({
   env,
   logger,
-  crypto: cryptoFromEnv(env),
-  channels: createChannels(env, logger),
+  crypto,
+  runtimeConfig,
+  channels: createChannels(runtimeConfig, logger),
   webIndexPath: env.WEB_INDEX_HTML,
-  prisma: createPrisma(),
+  prisma,
   queues: createQueues(bullConnection(env.REDIS_URL)),
   redis: createRedis(env.REDIS_URL),
   storage: createStorage({

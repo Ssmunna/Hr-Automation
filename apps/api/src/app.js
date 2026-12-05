@@ -9,6 +9,7 @@ import { requestLog } from './middleware/requestLog.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { webhooksRouter } from './modules/channels/channels.routes.js';
+import { createRuntimeConfig } from './lib/runtimeConfig.js';
 import { createChannelsService } from './modules/channels/channels.service.js';
 import { csrf } from './middleware/csrf.js';
 import { session } from './middleware/session.js';
@@ -20,7 +21,8 @@ import { COOKIE } from './modules/auth/auth.routes.js';
  * Builds the Express app without listening, so tests can inject fakes.
  * deps: { env, logger, prisma, redis, storage }
  */
-export function buildApp(deps) {
+export function buildApp(input) {
+  const deps = { runtimeConfig: createRuntimeConfig(input), ...input };
   const app = express();
   app.disable('x-powered-by');
   app.use(requestId);

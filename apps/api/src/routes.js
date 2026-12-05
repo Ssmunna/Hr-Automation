@@ -55,6 +55,8 @@ import { rejectionsRouter } from './modules/rejections/rejections.routes.js';
 import { createRejectionsService } from './modules/rejections/rejections.service.js';
 import { channelsRouter } from './modules/channels/channels.routes.js';
 import { createChannelsService } from './modules/channels/channels.service.js';
+import { integrationsRouter } from './modules/integrations/integrations.routes.js';
+import { createIntegrationsService } from './modules/integrations/integrations.service.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { createAuditReader } from './modules/audit/audit.read.js';
 import { searchRouter } from './modules/search/search.routes.js';
@@ -87,6 +89,7 @@ export function buildRoutes(deps) {
   router.use(selectionsRouter(createSelectionsService(deps), deps));
   router.use(rejectionsRouter(createRejectionsService(deps)));
   router.use(channelsRouter(createChannelsService(deps)));
+  router.use(integrationsRouter(createIntegrationsService(deps)));
   router.use(auditRouter(createAuditReader(deps)));
   router.use(searchRouter(createSearchService(deps)));
   router.use(slotsRouter(createSlotsService(deps)));

@@ -7,13 +7,15 @@ const SEND_URL = (sender) =>
   `https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(sender)}/messages/send`;
 
 /** Gmail API as the HR mailbox (service account with domain-wide delegation). `request` is injectable for tests. */
-export function createGmailAdapter({ sender, serviceAccountPath, request }) {
+export function createGmailAdapter({ sender, serviceAccountPath, serviceAccountJson, request }) {
   let client;
   const call =
     request ??
     (async (opts) => {
       if (!client) {
-        const key = JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
+        const key = serviceAccountJson
+          ? JSON.parse(serviceAccountJson)
+          : JSON.parse(readFileSync(serviceAccountPath, 'utf8'));
         client = new JWT({
           email: key.client_email,
           key: key.private_key,

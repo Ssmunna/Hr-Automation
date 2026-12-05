@@ -2,24 +2,49 @@ import { createConsoleMailAdapter, createGmailAdapter, withRedirect } from './em
 import { createTelegramAdapter } from './telegram.js';
 import { createWhatsAppAdapter } from './whatsapp.js';
 
-/** Builds the adapters from the environment. Tests pass their own fakes instead. */
-export function createChannels(env, logger) {
-  const email =
-    env.MAIL_TRANSPORT === 'gmail'
-      ? createGmailAdapter({
-          sender: env.GMAIL_SENDER,
-          serviceAccountPath: env.GOOGLE_SA_JSON_PATH,
-        })
-      : createConsoleMailAdapter(logger);
+/**
+ * Builds the adapters. Settings are read at send time from `runtimeConfig` (Integrations screen, then the
+ * environment), so a saved change applies without a restart. Tests pass their own fakes instead.
+ */
+export function createChannels(runtimeConfig, logger) {
+  const consoleMail = createConsoleMailAdapter(logger);
+  let gmail = { sig: '', adapter: null };
+
   return {
-    EMAIL: withRedirect(email, env.MAIL_REDIRECT_TO),
-    TELEGRAM: createTelegramAdapter({ token: env.TELEGRAM_BOT_TOKEN }),
-    WHATSAPP: createWhatsAppAdapter({
-      token: env.WHATSAPP_TOKEN,
-      phoneId: env.WHATSAPP_PHONE_ID,
-      dryRun: env.WHATSAPP_DRY_RUN,
-      logger,
-    }),
+    EMAIL: {
+      async send(message) {
+        const cfg = await runtimeConfig.get('gmail');
+        if (!cfg.enabled) return consoleMail.send(message);
+        const sig = JSON.stringify([cfg.sender, cfg.serviceAccountJson, cfg.serviceAccountPath]);
+        if (gmail.sig !== sig)
+          gmail = {
+            sig,
+            adapter: createGmailAdapter({
+              sender: cfg.sender,
+              serviceAccountPath: cfg.serviceAccountPath,
+              serviceAccountJson: cfg.serviceAccountJson,
+            }),
+          };
+        return withRedirect(gmail.adapter, cfg.redirectTo).send(message);
+      },
+    },
+    TELEGRAM: {
+      async send(message) {
+        const cfg = await runtimeConfig.get('telegram');
+        return createTelegramAdapter({ token: cfg.botToken }).send(message);
+      },
+    },
+    WHATSAPP: {
+      async send(message) {
+        const cfg = await runtimeConfig.get('whatsapp');
+        return createWhatsAppAdapter({
+          token: cfg.token,
+          phoneId: cfg.phoneId,
+          dryRun: cfg.dryRun,
+          logger,
+        }).send(message);
+      },
+    },
   };
 }
 

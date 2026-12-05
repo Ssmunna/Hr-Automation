@@ -12,8 +12,12 @@ const same = (a, b) => {
 };
 
 /** A staff member's own channels: connecting Telegram, and the bot's side of the conversation (H-21). */
-export function createChannelsService({ prisma, env, channels, logger }) {
-  const botReady = () => Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME);
+export function createChannelsService({ prisma, runtimeConfig, channels, logger }) {
+  const bot = () => runtimeConfig.get('telegram');
+  const botReady = async () => {
+    const t = await bot();
+    return Boolean(t.botToken && t.botUsername);
+  };
 
   async function reply(chatId, text) {
     try {
@@ -27,7 +31,7 @@ export function createChannelsService({ prisma, env, channels, logger }) {
     const links = await prisma.userChannelLink.findMany({ where: { userId: ctx.userId } });
     return {
       telegram: {
-        available: botReady(),
+        available: await botReady(),
         connected: links.some((l) => l.channel === 'TELEGRAM' && l.isEnabled),
         disabled: links.some((l) => l.channel === 'TELEGRAM' && !l.isEnabled),
       },
@@ -36,7 +40,7 @@ export function createChannelsService({ prisma, env, channels, logger }) {
 
   /** A 15-minute, single-use link: the bot gets `/start <token>` and knows which person is talking. */
   async function startTelegramLink(ctx) {
-    if (!botReady()) throw new AppError('INTEGRATION_FAILED', 'Telegram is not set up yet');
+    if (!(await botReady())) throw new AppError('INTEGRATION_FAILED', 'Telegram is not set up yet');
     const raw = await prisma.$transaction((tx) =>
       issueToken(tx, {
         purpose: 'TELEGRAM_LINK',
@@ -46,7 +50,7 @@ export function createChannelsService({ prisma, env, channels, logger }) {
       }),
     );
     return {
-      deepLink: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=${raw}`,
+      deepLink: `https://t.me/${(await bot()).botUsername}?start=${raw}`,
       expiresAt: new Date(Date.now() + LINK_TTL_MS),
     };
   }
@@ -114,7 +118,8 @@ export function createChannelsService({ prisma, env, channels, logger }) {
 
   /** The webhook. Always resolves: Telegram retries anything but a 200, and a bad message must not loop. */
   async function handleUpdate(secretHeader, update) {
-    if (!env.TELEGRAM_WEBHOOK_SECRET || !same(secretHeader, env.TELEGRAM_WEBHOOK_SECRET))
+    const { webhookSecret } = await bot();
+    if (!webhookSecret || !same(secretHeader, webhookSecret))
       throw new AppError('UNAUTHENTICATED', 'Bad webhook secret');
     try {
       const msg = update?.message;

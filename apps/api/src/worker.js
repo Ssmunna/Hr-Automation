@@ -6,6 +6,7 @@ import { createPrisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { createChannels } from './modules/notifications/channels/index.js';
 import { cryptoFromEnv } from './lib/crypto.js';
+import { createRuntimeConfig } from './lib/runtimeConfig.js';
 import { createStorage } from './lib/storage.js';
 import { bullConnection, createQueues, QUEUES } from './queue/queues.js';
 import { collectProcessors } from './queue/registry.js';
@@ -15,13 +16,16 @@ const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL });
 const prisma = createPrisma();
 const queues = createQueues(bullConnection(env.REDIS_URL));
+const crypto = cryptoFromEnv(env);
+const runtimeConfig = createRuntimeConfig({ prisma, crypto, env });
 const deps = {
   env,
   logger,
-  crypto: cryptoFromEnv(env),
+  crypto,
+  runtimeConfig,
   prisma,
   queues,
-  channels: createChannels(env, logger),
+  channels: createChannels(runtimeConfig, logger),
   redis: createRedis(env.REDIS_URL),
   storage: createStorage({
     endpoint: env.MINIO_ENDPOINT,
