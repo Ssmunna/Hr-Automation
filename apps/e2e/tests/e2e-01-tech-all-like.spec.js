@@ -74,13 +74,12 @@ test('E2E-01 tech circular: apply → shortlist → approve → book → both li
   await mobile.getByLabel(/^Father's name/).fill('Abdul Ahmed');
   await mobile.getByLabel(/^Present address/).fill('House 4, Road 2, Mirpur, Dhaka');
   await mobile.getByLabel(/^National ID number/).fill('1990123456789');
-  const next = () => mobile.getByRole('button', { name: 'Next' }).click(); // the form has one step per section
-  await next();
-  await mobile.getByLabel(/^Expected salary/).fill('75000');
+  const next = () => mobile.getByRole('button', { name: 'Next' }).click(); // four steps, one Next between each
   await next();
   await mobile.getByLabel(/^Highest degree/).fill('BSc in CSE, BUET, 2019');
-  await next();
   await mobile.getByLabel(/^Years of experience/).fill('4');
+  await next();
+  await mobile.getByLabel(/^Expected salary/).fill('75000');
   await mobile.getByRole('radio', { name: 'Yes' }).check();
   await next();
   await mobile.locator('input[type=file]').setInputFiles({
@@ -88,7 +87,6 @@ test('E2E-01 tech circular: apply → shortlist → approve → book → both li
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'),
   });
-  await next();
   await mobile.getByRole('checkbox', { name: /WhatsApp/ }).check();
   await mobile.screenshot({ path: 'test-results/shots/apply-mobile.png', fullPage: true });
   await mobile.getByRole('button', { name: 'Send my application' }).click();

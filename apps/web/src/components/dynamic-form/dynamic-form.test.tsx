@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api';
-import { DynamicForm } from './DynamicForm';
+import { DynamicForm, groupSteps, MAX_STEPS } from './DynamicForm';
 import { ReadOnlySubmission } from './ReadOnlySubmission';
 import type { FormSnapshot, SnapshotField } from './types';
 
@@ -137,6 +137,50 @@ describe('DynamicForm', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0]).toEqual({ cv: ['0190a000-0000-7000-8000-000000000001'] });
+  });
+});
+
+describe('steps never exceed four', () => {
+  const sec = (n: number) => ({ key: `s${n}`, title: `Section ${n}`, nodes: [], keys: [`k${n}`] });
+  const sizes = (n: number) =>
+    groupSteps(Array.from({ length: n }, (_, i) => sec(i + 1))).map((s) => s.parts.length);
+
+  it('keeps every section, shared as evenly as possible', () => {
+    expect(MAX_STEPS).toBe(4);
+    expect(sizes(1)).toEqual([1]);
+    expect(sizes(3)).toEqual([1, 1, 1]);
+    expect(sizes(4)).toEqual([1, 1, 1, 1]);
+    expect(sizes(6)).toEqual([2, 2, 1, 1]);
+    expect(sizes(9)).toEqual([3, 2, 2, 2]);
+    const six = groupSteps(Array.from({ length: 6 }, (_, i) => sec(i + 1)));
+    expect(six.map((s) => s.title)).toEqual([
+      'Section 1 & Section 2',
+      'Section 3 & Section 4',
+      'Section 5',
+      'Section 6',
+    ]);
+    expect(six.flatMap((s) => s.keys)).toEqual(['k1', 'k2', 'k3', 'k4', 'k5', 'k6']);
+  });
+
+  it('a form with six sections opens as four steps, each section keeping its heading', async () => {
+    const six: FormSnapshot = {
+      fields: Array.from({ length: 6 }, (_, i) => [
+        f(`sec${i}`, 'SECTION', { label: `Part ${i + 1}` }),
+        f(`field${i}`, 'TEXT', { label: `Field ${i + 1}` }),
+      ]).flat(),
+    };
+    const user = userEvent.setup();
+    render(<DynamicForm snapshot={six} onSubmit={vi.fn()} cards steps submitLabel="Send" />);
+    expect(
+      screen.getByRole('navigation', { name: 'Progress' }).querySelectorAll('li'),
+    ).toHaveLength(4);
+    // the first step carries two sections
+    expect(screen.getByRole('heading', { name: 'Part 1' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Part 2' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Part 3' })).not.toBeInTheDocument();
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Part 6' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
   });
 });
 

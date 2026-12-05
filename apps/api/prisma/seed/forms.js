@@ -58,22 +58,21 @@ export const FORMS = [
           patternMessage: 'Enter 10, 13 or 17 digits',
         },
       }),
-      f('sec_salary', 'Expected salary', 'SECTION'),
-      f('expected_salary', 'Expected salary (BDT per month)', 'CURRENCY', {
-        required: true,
-        systemKey: 'application.expected_salary',
-        config: { min: 0 },
-      }),
-      f('sec_education', 'Education', 'SECTION'),
+      f('sec_background', 'Education & experience', 'SECTION'),
       f('education', 'Highest degree, institute and year', 'TEXTAREA', {
         required: true,
         config: { maxLength: 2000 },
       }),
-      f('sec_experience', 'Experience', 'SECTION'),
       f('experience', 'Work experience', 'TEXTAREA', { config: { maxLength: 3000 } }),
       f('experience_years', 'Years of experience', 'NUMBER', {
         required: true,
         config: { min: 0, max: 50 },
+      }),
+      f('sec_availability', 'Salary & availability', 'SECTION'),
+      f('expected_salary', 'Expected salary (BDT per month)', 'CURRENCY', {
+        required: true,
+        systemKey: 'application.expected_salary',
+        config: { min: 0 },
       }),
       f('can_join_immediately', 'Can you join within 30 days?', 'RADIO', {
         required: true,
@@ -87,14 +86,13 @@ export const FORMS = [
           showIf: { field: 'can_join_immediately', equals: 'no' },
         },
       }),
-      f('sec_cv', 'Your CV', 'SECTION'),
+      f('sec_cv', 'CV & updates', 'SECTION'),
       f('cv', 'CV (PDF, DOC or DOCX, up to 20 MB)', 'FILE', {
         required: true,
         systemKey: 'application.cv',
         config: { accept: CV_TYPES, maxSizeMb: 20, maxFiles: 1 },
       }),
       f('portfolio_url', 'Portfolio or LinkedIn', 'URL'),
-      f('sec_updates', 'Updates', 'SECTION'),
       f('consent_whatsapp', 'Send me updates on WhatsApp', 'CHECKBOX', {
         required: true,
         systemKey: 'candidate.whatsapp_consent',

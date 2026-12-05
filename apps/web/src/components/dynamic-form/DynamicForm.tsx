@@ -285,6 +285,45 @@ function Control({
   }
 }
 
+/** The most steps the candidate ever sees. A longer form keeps all its sections, shared between the steps. */
+export const MAX_STEPS = 4;
+
+interface StepPart {
+  key: string;
+  title?: string;
+  text?: string;
+  nodes: React.ReactNode[];
+  keys: string[];
+}
+interface Step extends StepPart {
+  parts: StepPart[];
+}
+
+/** Sections in order → at most MAX_STEPS steps, as even as possible (6 sections → 2, 2, 1, 1). */
+export function groupSteps(sections: StepPart[], max = MAX_STEPS): Step[] {
+  const n = sections.length;
+  const count = Math.min(n, max);
+  const steps: Step[] = [];
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    const size = Math.floor(n / count) + (i < n % count ? 1 : 0);
+    const parts = sections.slice(at, at + size);
+    at += size;
+    steps.push({
+      key: parts.map((p) => p.key).join('+'),
+      title: parts
+        .map((p) => p.title)
+        .filter(Boolean)
+        .join(' & '),
+      text: parts.length === 1 ? parts[0].text : undefined,
+      nodes: parts.flatMap((p) => p.nodes),
+      keys: parts.flatMap((p) => p.keys),
+      parts,
+    });
+  }
+  return steps;
+}
+
 /** Numbered progress: a row of steps on wide screens, "Step 2 of 5" with a bar on phones. */
 function Stepper({ titles, current }: { titles: string[]; current: number }) {
   if (titles.length < 2) return null;
@@ -475,7 +514,7 @@ export function DynamicForm({
   }
 
   // ---- steps: one per section that has something to show --------------------------------------------------
-  const stepBlocks = steps ? blocks.filter((b) => b.nodes.length) : [];
+  const stepBlocks = steps ? groupSteps(blocks.filter((b) => b.nodes.length)) : [];
   const last = Math.max(stepBlocks.length - 1, 0);
   const current = Math.min(step, last);
   const scrollTop = () => top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -548,13 +587,35 @@ export function DynamicForm({
             data-step={b.key}
             className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-3 sm:p-8"
           >
-            {b.title && (
-              <header>
-                <h2 className="text-h2 font-semibold">{b.title}</h2>
-                {b.text && <p className="mt-1 text-body text-muted-foreground">{b.text}</p>}
-              </header>
+            {b.parts.length === 1 ? (
+              <>
+                {b.title && (
+                  <header>
+                    <h2 className="text-h2 font-semibold">{b.title}</h2>
+                    {b.text && <p className="mt-1 text-body text-muted-foreground">{b.text}</p>}
+                  </header>
+                )}
+                {b.nodes}
+              </>
+            ) : (
+              // several sections share this step: each keeps its own heading
+              b.parts.map((part, n) => (
+                <div
+                  key={part.key}
+                  className={cn('flex flex-col gap-5', n > 0 && 'border-t border-border pt-5')}
+                >
+                  {part.title && (
+                    <header>
+                      <h2 className="text-lead font-semibold">{part.title}</h2>
+                      {part.text && (
+                        <p className="mt-1 text-body text-muted-foreground">{part.text}</p>
+                      )}
+                    </header>
+                  )}
+                  {part.nodes}
+                </div>
+              ))
             )}
-            {b.nodes}
           </section>
         ))}
         {form.formState.errors.root && (
