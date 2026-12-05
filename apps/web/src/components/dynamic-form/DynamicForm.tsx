@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/saf/Field';
 import { Banner } from '@/components/saf/Banner';
+import { RichTextEditor } from '@/components/saf/RichText';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { FormSnapshot, SnapshotField } from './types';
@@ -119,6 +120,16 @@ function Control({
   switch (field.type) {
     case 'TEXTAREA':
       return <Textarea placeholder={c.placeholder} {...a11y} {...register()} />;
+    case 'RICH_TEXT':
+      return (
+        <RichTextEditor
+          id={id}
+          label={field.label}
+          value={value as string | undefined}
+          onChange={onChange}
+          invalid={Boolean(error)}
+        />
+      );
     case 'SELECT':
       return (
         <Select {...a11y} {...register()}>

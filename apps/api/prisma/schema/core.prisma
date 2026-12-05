@@ -46,6 +46,7 @@ enum FieldType {
   SECTION // heading/help text, no value
   TEXT
   TEXTAREA
+  RICH_TEXT // formatted text (bold, lists, links); stored as sanitised HTML
   EMAIL
   PHONE
   NUMBER

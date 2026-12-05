@@ -8,6 +8,27 @@ import {
   validateSnapshot,
 } from '../index.js';
 
+describe('formatted text (RICH_TEXT)', () => {
+  const snapshot = (over = {}) => ({
+    fields: [{ key: 'about', label: 'About', type: 'RICH_TEXT', required: true, config: over }],
+  });
+  it('an editor that was cleared is not an answer', () => {
+    for (const empty of ['<p></p>', '<p> </p>', '<ul><li><p></p></li></ul>', '']) {
+      const r = compileForm(snapshot()).safeParse({ about: empty });
+      expect(r.success).toBe(false);
+      expect(r.error.issues[0].message).toBe('Required');
+    }
+  });
+  it('keeps the markup and counts only the visible text against the limit', () => {
+    const html = '<p><strong>Ten</strong> chars</p>';
+    expect(compileForm(snapshot({ maxLength: 10 })).safeParse({ about: html }).data).toEqual({
+      about: html,
+    });
+    const long = compileForm(snapshot({ maxLength: 5 })).safeParse({ about: html });
+    expect(long.error.issues[0].message).toBe('Use at most 5 characters');
+  });
+});
+
 describe('compileForm (FB-01 … FB-04, FB-10)', () => {
   for (const fx of formFixtures) {
     it(fx.name, () => {

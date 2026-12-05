@@ -1,4 +1,5 @@
 import { compileForm } from '@saf/schemas';
+import { sanitizeRichHtml } from '../../lib/richText.js';
 import { AppError } from '../../lib/errors.js';
 import { audit } from '../audit/audit.service.js';
 
@@ -53,6 +54,10 @@ export function createSubmissionsService({ crypto }) {
       }));
       throw new AppError('VALIDATION_FAILED', 'Some answers are invalid', details);
     }
+    // Formatted answers are stored in their safe form: whoever reads them later can render them as they are.
+    for (const f of snapshot.fields)
+      if (f.type === 'RICH_TEXT' && typeof r.data[f.key] === 'string')
+        r.data[f.key] = sanitizeRichHtml(r.data[f.key]);
     return r.data;
   }
 

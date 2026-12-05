@@ -29,6 +29,7 @@ export const TYPE_LABEL: Record<FieldType, string> = {
   SECTION: 'Section heading',
   TEXT: 'Short text',
   TEXTAREA: 'Long text',
+  RICH_TEXT: 'Formatted text (bold, lists, links)',
   EMAIL: 'Email',
   PHONE: 'Phone',
   NUMBER: 'Number',
@@ -131,7 +132,7 @@ export function FieldDrawer({
       set('min', min === '' ? '' : Number(min));
       set('max', max === '' ? '' : Number(max));
     }
-    if (['TEXT', 'TEXTAREA'].includes(type))
+    if (['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type))
       set('maxLength', maxLength === '' ? '' : Number(maxLength));
     if (type === 'RATING') c.scale = Number(scale) || 5;
     if (['FILE', 'IMAGE'].includes(type)) {
@@ -277,7 +278,7 @@ export function FieldDrawer({
             </Field>
           </div>
         )}
-        {['TEXT', 'TEXTAREA'].includes(type) && (
+        {['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type) && (
           <Field label="Longest answer (characters)">
             <Input type="number" value={maxLength} onChange={(e) => setMaxLength(e.target.value)} />
           </Field>

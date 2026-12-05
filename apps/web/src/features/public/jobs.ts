@@ -22,9 +22,10 @@ export interface JobPage {
   deadline?: string;
   officeName?: string | null;
   salary?: { min: string | null; max: string | null } | null;
-  qualifications?: string[];
-  responsibilities?: string[];
-  benefits?: string[];
+  /** Safe HTML (sanitised by the API). */
+  qualifications?: string;
+  responsibilities?: string;
+  benefits?: string;
   experienceYears?: number | null;
   aboutTeam?: string | null;
 }

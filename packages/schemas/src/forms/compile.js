@@ -34,6 +34,29 @@ const str = (c) => {
   return s;
 };
 
+/** Visible text of a formatted answer: an editor that was cleared still holds `<p></p>`, which is not an answer. */
+export const richText = (html) =>
+  String(html ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Formatted text: the length limits count what a reader sees, not the markup. The API sanitises before storing. */
+const rich = (c) =>
+  z
+    .string()
+    .trim()
+    .refine(
+      (v) => !c.minLength || richText(v).length >= c.minLength,
+      `Use at least ${c.minLength} characters`,
+    )
+    .refine(
+      (v) => !c.maxLength || richText(v).length <= c.maxLength,
+      `Use at most ${c.maxLength} characters`,
+    );
+
 const num = (c) => {
   let n = z.number({ error: 'Enter a number' });
   if (c.integer) n = n.int('Enter a whole number');
@@ -51,6 +74,7 @@ const options = (c) => {
 const builders = {
   TEXT: str,
   TEXTAREA: str,
+  RICH_TEXT: rich,
   EMAIL: () => z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address')),
   PHONE: () =>
     z
@@ -162,7 +186,7 @@ export function compileForm(snapshot, { today = dhakaToday() } = {}) {
 
     for (const f of fields) {
       if (!isVisible(f.config?.showIf, data)) continue; // hidden: not validated, not stored
-      const raw = data[f.key];
+      const raw = f.type === 'RICH_TEXT' && !richText(data[f.key]) ? '' : data[f.key];
       if (isEmpty(raw)) {
         if (f.required) issue(f.key, 'Required');
         continue;

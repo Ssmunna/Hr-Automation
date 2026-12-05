@@ -5,17 +5,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
 import { formatBDT, formatDate } from '@/lib/format';
 import { EMPLOYMENT, WORK_MODE } from '@/features/circulars/hooks';
+import { RichHtml } from '@/components/saf/RichText';
 import { useJob } from './jobs';
 
-const Card = ({ title, items }: { title: string; items: string[] }) =>
-  items.length ? (
+/** `html` is safe HTML from the API (sanitised there; older circulars arrive as a list). */
+const Card = ({ title, html }: { title: string; html?: string }) =>
+  html ? (
     <section className="rounded-lg border border-border bg-card p-5">
       <h2 className="text-lead font-semibold">{title}</h2>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-body">
-        {items.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
+      <RichHtml html={html} className="mt-2" />
     </section>
   ) : null;
 
@@ -96,13 +94,13 @@ export function JobPage() {
             {j.department.name} · {j.company.name}, {j.company.area}
           </p>
         </header>
-        <Card title="Required qualifications" items={j.qualifications ?? []} />
-        <Card title="Job responsibilities" items={j.responsibilities ?? []} />
-        <Card title="Benefits" items={j.benefits ?? []} />
+        <Card title="Required qualifications" html={j.qualifications} />
+        <Card title="Job responsibilities" html={j.responsibilities} />
+        <Card title="Benefits" html={j.benefits} />
         {j.aboutTeam && (
           <section className="rounded-lg border border-border bg-card p-5">
             <h2 className="text-lead font-semibold">About the team</h2>
-            <p className="mt-2 whitespace-pre-line text-body">{j.aboutTeam}</p>
+            <RichHtml html={j.aboutTeam} className="mt-2" />
           </section>
         )}
       </div>

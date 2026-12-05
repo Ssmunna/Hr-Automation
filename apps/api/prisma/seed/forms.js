@@ -236,16 +236,22 @@ FORMS.push({
       systemKey: 'circular.deadline',
       config: { min: 'today+1d' },
     }),
-    f('qualifications', 'Required qualifications', 'TEXTAREA', {
+    f('qualifications', 'Required qualifications', 'RICH_TEXT', {
       required: true,
-      config: { help: 'One per line. Each line becomes a bullet.', maxLength: 4000 },
+      config: {
+        help: 'Use the list button for bullets. You can bold, italicise and add links.',
+        maxLength: 4000,
+      },
     }),
-    f('responsibilities', 'Job responsibilities', 'TEXTAREA', {
+    f('responsibilities', 'Job responsibilities', 'RICH_TEXT', {
       required: true,
-      config: { help: 'One per line. Each line becomes a bullet.', maxLength: 4000 },
+      config: {
+        help: 'Use the list button for bullets. You can bold, italicise and add links.',
+        maxLength: 4000,
+      },
     }),
-    f('benefits', 'Benefits', 'TEXTAREA', { config: { maxLength: 2000 } }),
+    f('benefits', 'Benefits', 'RICH_TEXT', { config: { maxLength: 2000 } }),
     f('experience_years', 'Years of experience', 'NUMBER', { config: { min: 0, max: 50 } }),
-    f('about_team', 'About the team', 'TEXTAREA', { config: { maxLength: 2000 } }),
+    f('about_team', 'About the team', 'RICH_TEXT', { config: { maxLength: 2000 } }),
   ],
 });

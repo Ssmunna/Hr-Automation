@@ -29,9 +29,10 @@ const open = (over = {}) => ({
   salary: null,
   experienceYears: 2,
   aboutTeam: null,
-  benefits: [],
-  qualifications: ['BSc in Computer Science or similar', '2+ years building REST APIs'],
-  responsibilities: ['Build and maintain backend services'],
+  benefits: '',
+  qualifications:
+    '<ul><li>BSc in Computer Science or similar</li><li><strong>2+ years</strong> building REST APIs</li></ul>',
+  responsibilities: '<ul><li>Build and maintain backend services</li></ul>',
   ...over,
 });
 const base = { 'GET /public/company': { body: { data: company } } };

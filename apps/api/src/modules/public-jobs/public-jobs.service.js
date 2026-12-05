@@ -1,12 +1,8 @@
+import { richToHtml } from '../../lib/richText.js';
 import { AppError } from '../../lib/errors.js';
 import { clock, dhakaDate } from '../../lib/time.js';
 import { getSetting } from '../../lib/settings.js';
 
-const lines = (v) =>
-  String(v ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
 const isoDate = (d) => d.toISOString().slice(0, 10);
 
 /** Everything here is public: only what a candidate should see, never ids of staff, status history or internal notes. */
@@ -91,11 +87,12 @@ export function createPublicJobsService({ prisma }) {
           c.showSalary && (c.salaryMin || c.salaryMax)
             ? { min: c.salaryMin?.toString() ?? null, max: c.salaryMax?.toString() ?? null }
             : null,
-        qualifications: lines(a.qualifications),
-        responsibilities: lines(a.responsibilities),
-        benefits: lines(a.benefits),
+        // safe HTML (older circulars hold plain lines and are turned into a list here)
+        qualifications: richToHtml(a.qualifications),
+        responsibilities: richToHtml(a.responsibilities),
+        benefits: richToHtml(a.benefits),
         experienceYears: a.experience_years ?? null,
-        aboutTeam: a.about_team ?? null,
+        aboutTeam: richToHtml(a.about_team) || null,
       };
     },
   };

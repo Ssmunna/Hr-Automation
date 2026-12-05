@@ -1,5 +1,6 @@
 import { KeyValueGrid } from '@/components/saf/Panel';
 import { MaskedValue } from '@/components/saf/MaskedValue';
+import { RichHtml, toRichHtml } from '@/components/saf/RichText';
 import { formatDate } from '@/lib/format';
 
 export interface SubmissionItem {
@@ -12,6 +13,7 @@ export interface SubmissionItem {
 
 const show = (item: SubmissionItem) => {
   const v = item.value;
+  if (item.type === 'RICH_TEXT') return v ? <RichHtml html={toRichHtml(v)} /> : '—';
   if (Array.isArray(v))
     return item.type === 'FILE' || item.type === 'IMAGE'
       ? `${v.length} file${v.length === 1 ? '' : 's'}`

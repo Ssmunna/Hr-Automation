@@ -108,6 +108,20 @@ describe.skipIf(!hasDb)('circulars (CI-01 … CI-12)', () => {
     expect((await request(app).get('/api/v1/circulars/form').set('Cookie', none)).status).toBe(403);
   });
 
+  it('formatted descriptions are cleaned before they are stored', async () => {
+    const field = (key) => formVersion.snapshot.fields.find((f) => f.key === key);
+    expect(field('qualifications').type).toBe('RICH_TEXT');
+    const dirty =
+      '<ul><li><strong>BSc</strong> in CSE</li></ul><script>alert(1)</script><p onclick="x()">3 years</p>';
+    const res = await create(c.sup, eng.id, { qualifications: dirty });
+    expect(res.status).toBe(201);
+    const stored = (await getC(c.sup, res.body.data.id)).body.data.answers.qualifications;
+    expect(stored).toBe('<ul><li><strong>BSc</strong> in CSE</li></ul><p>3 years</p>');
+    // an empty editor (<p></p>) is not an answer
+    const empty = await create(c.sup, eng.id, { qualifications: '<p></p>' });
+    expect(empty.status).toBe(400);
+  });
+
   it('CI-01: a supervisor cannot create a circular for another department', async () => {
     expect((await create(c.sup, mkt.id)).status).toBe(403);
     expect((await create(c.sup, eng.id)).status).toBe(201);

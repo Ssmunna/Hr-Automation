@@ -140,6 +140,79 @@ describe('DynamicForm', () => {
   });
 });
 
+describe('DynamicForm formatted text', () => {
+  const rich: FormSnapshot = {
+    fields: [
+      f('qualifications', 'RICH_TEXT', { label: 'Required qualifications', required: true }),
+    ],
+  };
+
+  it('has bold, bullets and links, and refuses an empty box', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<DynamicForm snapshot={rich} onSubmit={onSubmit} submitLabel="Save" />);
+    for (const name of ['Bold', 'Italic', 'Bullets', 'Numbers', 'Link'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Required')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('sends the formatted HTML it was given', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const html =
+      '<ul><li><p>BSc degree</p></li><li><p>2 years of <strong>experience</strong></p></li></ul>';
+    render(
+      <DynamicForm
+        snapshot={rich}
+        defaultValues={{ qualifications: html }}
+        onSubmit={onSubmit}
+        submitLabel="Save"
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: /Required qualifications/ })).toHaveTextContent(
+      'BSc degree',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].qualifications).toBe(html);
+  });
+
+  it('opens an older plain-text answer as a bullet list', () => {
+    render(
+      <DynamicForm
+        snapshot={rich}
+        defaultValues={{ qualifications: 'First item\nSecond item' }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'First item',
+      'Second item',
+    ]);
+  });
+
+  it('read-only view shows the formatting, not the tags', () => {
+    render(
+      <ReadOnlySubmission
+        items={[
+          {
+            key: 'benefits',
+            label: 'Benefits',
+            type: 'RICH_TEXT',
+            sensitive: false,
+            value: '<p>Free <strong>lunch</strong></p>',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('lunch').tagName).toBe('STRONG');
+    expect(screen.queryByText(/<strong>/)).not.toBeInTheDocument();
+  });
+});
+
 describe('ReadOnlySubmission', () => {
   it('shows labels and readable values, masks sensitive ones', () => {
     render(

@@ -2,6 +2,7 @@ export type FieldType =
   | 'SECTION'
   | 'TEXT'
   | 'TEXTAREA'
+  | 'RICH_TEXT'
   | 'EMAIL'
   | 'PHONE'
   | 'NUMBER'

@@ -146,12 +146,13 @@ describe.skipIf(!hasDb)('public jobs (CI-10, CI-11)', () => {
       vacancies: 2,
       experienceYears: 2,
     });
-    expect(a.qualifications).toEqual(['BSc in CSE', '2+ years of Node.js']);
-    expect(a.responsibilities).toEqual(['Build APIs', 'Review code']);
+    // older, plain-text answers (one item per line) are turned into a list; the page gets safe HTML
+    expect(a.qualifications).toBe('<ul><li>BSc in CSE</li><li>2+ years of Node.js</li></ul>');
+    expect(a.responsibilities).toBe('<ul><li>Build APIs</li><li>Review code</li></ul>');
     expect(a.salary).toBeNull();
     const b = (await one(shown.slug)).body.data;
     expect(b.salary).toEqual({ min: '60000', max: '90000' });
-    expect(b.benefits).toEqual(['Lunch', 'Bonus']);
+    expect(b.benefits).toBe('<ul><li>Lunch</li><li>Bonus</li></ul>');
     expect(b.deadline).toBe(addDays(dhakaToday(), 10));
   });
 

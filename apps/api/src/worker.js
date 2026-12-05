@@ -52,7 +52,16 @@ for (const [queue, processors] of collectProcessors(deps)) {
   workers.push(worker);
 }
 
-await upsertSchedules(deps);
+// Two processes registering at the same moment (a restart overlapping the old worker's heal) can collide.
+for (let attempt = 1; ; attempt++) {
+  try {
+    await upsertSchedules(deps);
+    break;
+  } catch (err) {
+    if (attempt >= 5) throw err;
+    await new Promise((r) => setTimeout(r, 300 * attempt));
+  }
+}
 // Self-heal: if the repeating jobs ever go missing from Redis (flush, a crash between runs), put them back.
 // Without the relay no outbox event, and so no email, ever leaves the system. upsert is idempotent.
 const healTimer = setInterval(() => {

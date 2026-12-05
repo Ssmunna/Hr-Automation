@@ -1,3 +1,4 @@
+import { RichHtml, toRichHtml } from '@/components/saf/RichText';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -41,12 +42,6 @@ const items = (c: CircularDetail): SubmissionItem[] =>
       sensitive: f.isSensitive,
       value: c.answers[f.key],
     }));
-
-const lines = (v: unknown) =>
-  String(v ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
 
 function ReopenDialog({
   open,
@@ -308,11 +303,7 @@ function DetailContent() {
                     <h3 className="mb-1 text-body font-semibold">
                       {k === 'qualifications' ? 'Required qualifications' : 'Job responsibilities'}
                     </h3>
-                    <ul className="list-disc pl-5 text-body">
-                      {lines(c.answers[k]).map((l) => (
-                        <li key={l}>{l}</li>
-                      ))}
-                    </ul>
+                    <RichHtml html={toRichHtml(c.answers[k])} />
                   </div>
                 ))}
             </div>
