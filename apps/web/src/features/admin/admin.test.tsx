@@ -1,11 +1,18 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast: toasts, Toaster: () => null }));
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { baseHandlers, meBody, mockApi, renderApp } from '@/test/utils';
 import { can } from '@/lib/permissions';
 import { formatDateTime, initials, maskTail, relativeTime } from '@/lib/format';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  toasts.success.mockClear();
+  toasts.error.mockClear();
+});
 
 const roles = {
   data: {
@@ -150,6 +157,37 @@ describe('users', () => {
       { roleId: 1, departmentId: null },
       { roleId: 2, departmentId: 7 },
     ]);
+  });
+
+  it('resend invite: the API answers 204 with no body and the screen reports success, not an error', async () => {
+    const calls = mockApi({
+      ...baseHandlers,
+      'GET /auth/me': { body: meBody({ permissions: ['user.manage'] }) },
+      'GET /users/a2': {
+        body: {
+          data: {
+            id: 'a2',
+            email: 'shahed@example.com',
+            name: 'Shahed Karim',
+            phone: null,
+            status: 'INVITED',
+            lastLoginAt: null,
+            roles: [],
+          },
+        },
+      },
+      'GET /roles': { body: roles },
+      'GET /departments': { body: departments },
+      'POST /users/a2/resend-invite': { status: 204 },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/users/a2');
+    await user.click(await screen.findByRole('button', { name: 'Resend invite' }));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('A new invite is on its way.'));
+    expect(toasts.error).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/users/a2/resend-invite')).toBe(
+      true,
+    );
   });
 
   it('validates the invite form before calling the API', async () => {

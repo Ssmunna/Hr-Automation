@@ -62,7 +62,8 @@ export async function api<T = unknown>(path: string, init: Init = {}): Promise<T
 /** Unwraps `{ data }`. */
 export const get = async <T>(path: string) => (await api<{ data: T }>(path)).data;
 export const send = async <T = unknown>(method: string, path: string, body?: unknown) =>
-  (await api<{ data: T }>(path, { method, body })).data;
+  // a 204 has no body (resend invite, delete…): nothing to unwrap
+  (await api<{ data: T } | undefined>(path, { method, body }))?.data as T;
 
 export const newIdempotencyKey = () => crypto.randomUUID();
 
