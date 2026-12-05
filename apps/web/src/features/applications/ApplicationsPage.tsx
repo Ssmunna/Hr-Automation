@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Filter, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -303,6 +303,10 @@ function ApplicationsContent() {
     setParams(new URLSearchParams(v.filters as Record<string, string>), { replace: true });
   const canExport = can(me ?? undefined, 'application.view');
   const seesEverything = canExport;
+  // The sorting page is per circular: the one chosen on the left, or the only one this person can see.
+  const canSort = canAnywhere(me ?? undefined, 'application.sort');
+  const treeCirculars = tree.data?.departments.flatMap((d) => d.circulars) ?? [];
+  const sortTarget = circularId ?? (treeCirculars.length === 1 ? treeCirculars[0].id : null);
   const noFilters = ![...params.keys()].some((k) => !['page', 'pageSize', 'sort'].includes(k));
   const canHold = canAnywhere(me ?? undefined, 'application.hold');
 
@@ -313,6 +317,18 @@ function ApplicationsContent() {
         title="Applications"
         subtitle={`${circularTitle ? `${circularTitle} · ` : ''}${list.data?.meta.total ?? 0} application${list.data?.meta.total === 1 ? '' : 's'}`}
         showTimezone
+        actions={
+          canSort &&
+          (sortTarget ? (
+            <Button asChild>
+              <Link to={`/app/circulars/${sortTarget}/sort`}>Sort CVs</Link>
+            </Button>
+          ) : (
+            <Button disabled title="Choose a circular on the left first">
+              Sort CVs
+            </Button>
+          ))
+        }
       />
       <div className="grid grid-cols-[260px_1fr] items-start gap-5">
         <nav

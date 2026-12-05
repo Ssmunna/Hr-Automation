@@ -173,6 +173,84 @@ describe('applications dashboard', () => {
     expect(await screen.findByText('No applications match')).toBeInTheDocument();
   });
 
+  it('Sort CVs: a button to the sorting page of the chosen circular, or of the only circular; off until one is chosen', async () => {
+    const two = {
+      body: {
+        data: {
+          total: 5,
+          departments: [
+            {
+              id: 1,
+              name: 'Tech',
+              count: 5,
+              circulars: [
+                { id: 'cir1', title: 'Web Developer', code: 'CIR-1', count: 3 },
+                { id: 'cir2', title: 'QA Engineer', code: 'CIR-2', count: 2 },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const sorter = {
+      ...asHr,
+      'GET /auth/me': { body: meBody({ permissions: ['application.sort'] }) },
+    };
+    // several circulars and none chosen: the button waits for a choice
+    mockApi({ ...sorter, 'GET /applications/tree': two, 'GET /applications': list() });
+    const first = renderApp('/app/applications');
+    expect(await screen.findByRole('button', { name: 'Sort CVs' })).toBeDisabled();
+    first.unmount();
+    // one chosen: a link to that circular's sorting page
+    mockApi({ ...sorter, 'GET /applications/tree': two, 'GET /applications': list() });
+    renderApp('/app/applications?circularId=cir2');
+    expect(await screen.findByRole('link', { name: 'Sort CVs' })).toHaveAttribute(
+      'href',
+      '/app/circulars/cir2/sort',
+    );
+  });
+
+  it('Sort CVs goes straight to the only circular a sorter is assigned to', async () => {
+    const one = {
+      body: {
+        data: {
+          total: 1,
+          departments: [
+            {
+              id: 1,
+              name: 'Tech',
+              count: 1,
+              circulars: [{ id: 'cir9', title: 'Web Developer', code: 'CIR-9', count: 1 }],
+            },
+          ],
+        },
+      },
+    };
+    mockApi({
+      ...asHr,
+      'GET /auth/me': { body: meBody({ permissions: ['application.sort'] }) },
+      'GET /applications/tree': one,
+      'GET /applications': list(),
+    });
+    renderApp('/app/applications');
+    expect(await screen.findByRole('link', { name: 'Sort CVs' })).toHaveAttribute(
+      'href',
+      '/app/circulars/cir9/sort',
+    );
+  });
+
+  it('no Sort CVs button for someone who cannot sort', async () => {
+    mockApi({
+      ...asHr,
+      'GET /auth/me': { body: meBody({ permissions: ['application.view'] }) },
+      'GET /applications': list(),
+    });
+    renderApp('/app/applications');
+    await screen.findByText('Farzana Akter');
+    expect(screen.queryByRole('link', { name: 'Sort CVs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sort CVs' })).not.toBeInTheDocument();
+  });
+
   it('Export CSV is offered to HR/CEO only (a supervisor with a department grant has no export)', async () => {
     mockApi({
       ...asHr,
