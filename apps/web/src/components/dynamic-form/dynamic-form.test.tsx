@@ -257,6 +257,32 @@ describe('DynamicForm formatted text', () => {
   });
 });
 
+describe('web addresses in answers', () => {
+  const item = (value: string) => ({
+    key: 'portfolio_url',
+    label: 'Portfolio or LinkedIn',
+    type: 'URL',
+    sensitive: false,
+    value,
+  });
+
+  it('get an Open button that loads the page in a new tab', () => {
+    render(<ReadOnlySubmission items={[item('https://www.example.com/me')]} />);
+    const open = screen.getByRole('link', {
+      name: /Open https:\/\/www.example.com\/me in a new tab/,
+    });
+    expect(open).toHaveAttribute('href', 'https://www.example.com/me');
+    expect(open).toHaveAttribute('target', '_blank');
+    expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('only web addresses become links; anything else stays plain text', () => {
+    render(<ReadOnlySubmission items={[item('javascript:alert(1)')]} />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
+  });
+});
+
 describe('ReadOnlySubmission', () => {
   it('shows labels and readable values, masks sensitive ones', () => {
     render(

@@ -1,3 +1,4 @@
+import { OpenLink, safeHref } from '@/components/saf/OpenLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -340,7 +341,13 @@ function SortingContent() {
                       <dt className="text-caption text-muted-foreground">
                         {a.label.replace(/\?$/, '')}
                       </dt>
-                      <dd className="text-body font-semibold">{show(a.value)}</dd>
+                      <dd className="text-body font-semibold">
+                        {a.type === 'URL' && safeHref(a.value) ? (
+                          <OpenLink href={safeHref(a.value)!} />
+                        ) : (
+                          show(a.value)
+                        )}
+                      </dd>
                     </div>
                   ))}
               </dl>

@@ -33,6 +33,12 @@ const detail = (id: string) => ({
   answers: [
     { key: 'experience_years', label: 'Years of experience', type: 'NUMBER', value: 3 },
     { key: 'can_join', label: 'Can join within 30 days?', type: 'RADIO', value: 'yes' },
+    {
+      key: 'portfolio_url',
+      label: 'Portfolio or LinkedIn',
+      type: 'URL',
+      value: 'https://www.example.com/me',
+    },
     { key: 'education_degree', label: 'Highest degree', type: 'TEXT', value: 'BBA in Marketing' },
     { key: 'education_institute', label: 'Institute', type: 'TEXT', value: 'Dhaka University' },
     { key: 'education_year', label: 'Passing year', type: 'NUMBER', value: 2022 },
@@ -70,6 +76,12 @@ describe('sorting page', () => {
     expect(await screen.findByText('BDT 35,000')).toBeInTheDocument();
     expect(screen.getByText('BBA in Marketing · Dhaka University · 2022')).toBeInTheDocument();
     expect(screen.getByText('Can join within 30 days')).toBeInTheDocument();
+    // the portfolio address can be opened in a new tab without leaving the CV
+    const open = screen.getByRole('link', {
+      name: /Open https:\/\/www.example.com\/me in a new tab/,
+    });
+    expect(open).toHaveAttribute('target', '_blank');
+    expect(open).toHaveAttribute('rel', 'noopener noreferrer');
     expect(
       screen.getByRole('button', {
         name: /Submit shortlist \(1 shortlisted, 0 not shortlisted, 0 on hold\)/,
