@@ -478,7 +478,7 @@ export function DynamicForm({
   const stepBlocks = steps ? blocks.filter((b) => b.nodes.length) : [];
   const last = Math.max(stepBlocks.length - 1, 0);
   const current = Math.min(step, last);
-  const scrollTop = () => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollTop = () => top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   const next = async () => {
     if (!(await form.trigger(stepBlocks[current].keys))) return;
     setStep(current + 1);
