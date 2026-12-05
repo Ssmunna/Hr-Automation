@@ -83,6 +83,17 @@ export function createSmtpMailAdapter({ host, port, user, password, fromName, tr
       secure: Number(port) === 465,
       auth: { user, pass: password },
     });
+  const explain = (err) => {
+    if (err.code === 'EAUTH' || err.responseCode === 535)
+      return new PermanentError(
+        'The mail server did not accept the email address or the password. Check both and try again.',
+      );
+    if (err.code === 'ENOTFOUND' || err.code === 'ECONNREFUSED' || err.code === 'ETIMEDOUT')
+      return new RetryableError(
+        `Cannot reach the mail server "${host}:${port}". Check the server name and port.`,
+      );
+    return null;
+  };
   const from = fromName ? { name: fromName, address: user } : user;
   return {
     async send({ to, subject, html, text, attachments = [] }) {
@@ -90,18 +101,20 @@ export function createSmtpMailAdapter({ host, port, user, password, fromName, tr
         const info = await mail.sendMail({ from, to, subject, html, text, attachments });
         return { providerMessageId: info.messageId };
       } catch (err) {
-        if (err.code === 'EAUTH' || err.responseCode === 535)
-          throw new PermanentError(
-            'The mail server did not accept the email address or the password. Check both and try again.',
-          );
-        if (err.code === 'ENOTFOUND' || err.code === 'ECONNREFUSED')
-          throw new RetryableError(
-            `Cannot reach the mail server "${host}:${port}". Check the server name and port.`,
-          );
+        const known = explain(err);
+        if (known) throw known;
         if (typeof err.responseCode === 'number' && err.responseCode < 500)
           throw new RetryableError(err.message); // 4xx: try again later
         if (typeof err.responseCode === 'number') throw new PermanentError(err.message);
         throw new RetryableError(err.message); // network error
+      }
+    },
+    /** Logs in without sending anything, so a wrong password is reported as exactly that. */
+    async verify() {
+      try {
+        await mail.verify();
+      } catch (err) {
+        throw explain(err) ?? new Error(err.message);
       }
     },
   };

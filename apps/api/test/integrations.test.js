@@ -150,7 +150,12 @@ describe.skipIf(!hasDb)(
     it('test connection (Email) sends a test email and explains a wrong password in plain words', async () => {
       const sentMail = [];
       let fail = false;
+      const authError = () =>
+        Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 });
       const transporter = {
+        verify: async () => {
+          if (fail) throw authError();
+        },
         sendMail: async (m) => {
           if (fail)
             throw Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 });

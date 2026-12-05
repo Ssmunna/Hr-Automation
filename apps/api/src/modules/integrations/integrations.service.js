@@ -158,14 +158,16 @@ export function createIntegrationsService({
       if (!fields.host || !fields.username || !fields.password)
         throw new Error('Fill in the mail server, the email address and the password first');
       if (!to) throw new Error('Say which address should receive the test email');
-      await createSmtpMailAdapter({
+      const mail = createSmtpMailAdapter({
         host: fields.host,
         port: fields.port || 465,
         user: fields.username,
         password: fields.password,
         fromName: fields.fromName,
         transporter: mailTransporter,
-      }).send({
+      });
+      await mail.verify();
+      await mail.send({
         to,
         subject: 'SAF test email',
         text: 'This is a test from the SAF Integrations screen. Email sending works.',
