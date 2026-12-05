@@ -149,6 +149,55 @@ export function createUsersService({ prisma, auth, access }) {
       await access.invalidateUser(id);
     },
 
+    /**
+     * Removes a person for good. Only possible while nothing else points at them: a person who has acted in
+     * hiring (circulars, interviews, decisions…) keeps their record and is disabled instead.
+     */
+    async remove(ctx, id) {
+      let removed;
+      try {
+        removed = await prisma.$transaction(async (tx) => {
+          const user = await getUser(tx, id);
+          if (id === ctx.userId)
+            throw new AppError('INVALID_STATE', 'You cannot delete your own account');
+          const isAdmin = user.roles.some((r) => r.role.key === 'ADMIN' && r.departmentId == null);
+          if (isAdmin) {
+            const others = await tx.user.count({
+              where: {
+                id: { not: id },
+                status: 'ACTIVE',
+                roles: { some: { role: { key: 'ADMIN' }, departmentId: null } },
+              },
+            });
+            if (!others)
+              throw new AppError(
+                'INVALID_STATE',
+                'This is the last active admin, so it cannot be deleted',
+              );
+          }
+          await tx.userRole.deleteMany({ where: { userId: id } });
+          await tx.session.deleteMany({ where: { userId: id } });
+          await tx.userChannelLink.deleteMany({ where: { userId: id } });
+          await tx.user.delete({ where: { id } });
+          await audit(tx, ctx, {
+            action: 'user.delete',
+            entityType: 'User',
+            entityId: id,
+            before: { email: user.email, name: user.name, status: user.status },
+          });
+          return user;
+        });
+      } catch (err) {
+        if (err.code === 'P2003' || err.code === 'P2014')
+          throw new AppError(
+            'INVALID_STATE',
+            'This person already has history in SAF (circulars, interviews or approvals), so they cannot be deleted. Disable the account instead.',
+          );
+        throw err;
+      }
+      await access.invalidateUser(removed.id);
+    },
+
     async disable(ctx, id, reason) {
       await prisma.$transaction(async (tx) => {
         const user = await getUser(tx, id);

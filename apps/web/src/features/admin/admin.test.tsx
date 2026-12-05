@@ -190,6 +190,45 @@ describe('users', () => {
     );
   });
 
+  it('delete: the button stays off until "delete" is typed, then the person is removed and the list opens', async () => {
+    const calls = mockApi({
+      ...baseHandlers,
+      'GET /auth/me': { body: meBody({ permissions: ['user.manage'] }) },
+      'GET /users/a2': {
+        body: {
+          data: {
+            id: 'a2',
+            email: 'shahed@example.com',
+            name: 'Shahed Karim',
+            phone: null,
+            status: 'INVITED',
+            lastLoginAt: null,
+            roles: [],
+          },
+        },
+      },
+      'GET /users': usersList,
+      'GET /roles': { body: roles },
+      'GET /departments': { body: departments },
+      'POST /users/a2/delete': { status: 204 },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/users/a2');
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Delete user' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Type delete to confirm/), 'delet');
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Type delete to confirm/), 'e');
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('User deleted.'));
+    const call = calls.find((c) => c.method === 'POST' && c.path === '/users/a2/delete');
+    expect(call?.body).toEqual({ confirm: 'delete' });
+    expect(await screen.findByText('Safwana Rahman')).toBeInTheDocument(); // back on the list
+  });
+
   it('validates the invite form before calling the API', async () => {
     const calls = mockApi({
       ...baseHandlers,

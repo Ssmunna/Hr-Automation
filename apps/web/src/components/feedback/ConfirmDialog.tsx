@@ -7,9 +7,12 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 
-/** Destructive or money action. With `requireReason` the confirm button stays disabled until 5+ characters are typed. */
+/**
+ * Destructive or money action. With `requireReason` the confirm button stays disabled until 5+ characters are typed;
+ * with `requireText` it stays disabled until that exact word is typed (permanent deletes).
+ */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -19,6 +22,7 @@ export function ConfirmDialog({
   cancelLabel = 'Go back',
   danger,
   requireReason,
+  requireText,
   onConfirm,
 }: {
   open: boolean;
@@ -29,16 +33,23 @@ export function ConfirmDialog({
   cancelLabel?: string;
   danger?: boolean;
   requireReason?: boolean;
+  requireText?: string;
   onConfirm: (reason: string) => Promise<unknown> | unknown;
 }) {
   const [reason, setReason] = useState('');
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const valid = !requireReason || reason.trim().length >= 5;
+  const valid =
+    (!requireReason || reason.trim().length >= 5) &&
+    (!requireText || typed.trim().toLowerCase() === requireText.toLowerCase());
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!o) setReason('');
+        if (!o) {
+          setReason('');
+          setTyped('');
+        }
         onOpenChange(o);
       }}
     >
@@ -58,6 +69,19 @@ export function ConfirmDialog({
             <p className="text-caption text-muted-foreground">At least 5 characters to continue</p>
           </div>
         )}
+        {requireText && (
+          <div className="mt-4 flex flex-col gap-1.5">
+            <label htmlFor="confirm-text" className="text-small font-medium">
+              Type <b>{requireText}</b> to confirm
+            </label>
+            <Input
+              id="confirm-text"
+              autoComplete="off"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {cancelLabel}
@@ -70,6 +94,7 @@ export function ConfirmDialog({
               try {
                 await onConfirm(reason.trim());
                 setReason('');
+                setTyped('');
                 onOpenChange(false);
               } finally {
                 setBusy(false);

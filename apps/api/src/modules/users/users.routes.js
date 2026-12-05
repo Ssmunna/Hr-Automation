@@ -12,6 +12,8 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import { validate } from '../../middleware/validate.js';
 
+/** The caller must have typed the word, so a stray request can never delete a person. */
+const deleteBody = z.object({ confirm: z.literal('delete') });
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(300).optional() });
 
 export function usersRouter(service) {
@@ -65,6 +67,15 @@ export function usersRouter(service) {
     validate({ params: uuidParam, body: reasonBody }),
     async (req, res) => {
       await service.disable(req.ctx, req.valid.params.id, req.valid.body.reason);
+      res.status(204).end();
+    },
+  );
+  router.post(
+    '/users/:id/delete',
+    ...manage,
+    validate({ params: uuidParam, body: deleteBody }),
+    async (req, res) => {
+      await service.remove(req.ctx, req.valid.params.id);
       res.status(204).end();
     },
   );

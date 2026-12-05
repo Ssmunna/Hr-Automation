@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
 import { PageHeader } from '@/components/saf/PageHeader';
@@ -17,13 +17,18 @@ function UserDetailPageContent() {
   const user = useUser(id);
   const roles = useRoles();
   const departments = useDepartments();
-  const [confirm, setConfirm] = useState<'disable' | null>(null);
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState<'disable' | 'delete' | null>(null);
   const [roleId, setRoleId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const invalidate = [qk.users.one(id), ['users']];
   const disable = useAction((reason: string) => post(`/users/${id}/disable`, { reason }), {
     success: 'User disabled. Their sessions were closed.',
     invalidate,
+  });
+  const remove = useAction(() => post(`/users/${id}/delete`, { confirm: 'delete' }), {
+    success: 'User deleted.',
+    invalidate: [['users']],
   });
   const enable = useAction(() => post(`/users/${id}/enable`), {
     success: 'User enabled.',
@@ -65,6 +70,13 @@ function UserDetailPageContent() {
                 Resend invite
               </Button>
             )}
+            <Button
+              variant="outline"
+              className="text-destructive-text"
+              onClick={() => setConfirm('delete')}
+            >
+              Delete
+            </Button>
             {u.status === 'DISABLED' ? (
               <Button onClick={() => enable.mutate(undefined)}>Enable</Button>
             ) : (
@@ -165,6 +177,19 @@ function UserDetailPageContent() {
           </div>
         </Panel>
       </div>
+      <ConfirmDialog
+        open={confirm === 'delete'}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        danger
+        requireText="delete"
+        title={`Delete ${u.name}?`}
+        description={`${u.email} is removed for good and cannot be brought back. Someone who already has history in SAF (circulars, interviews, approvals) cannot be deleted: disable them instead.`}
+        confirmLabel="Delete user"
+        onConfirm={async () => {
+          await remove.mutateAsync(undefined);
+          navigate('/app/admin/users');
+        }}
+      />
       <ConfirmDialog
         open={confirm === 'disable'}
         onOpenChange={(o) => !o && setConfirm(null)}
