@@ -1,39 +1,20 @@
-import { JWT } from 'google-auth-library';
+import { randomBytes } from 'node:crypto';
 import { AppError } from '../../lib/errors.js';
 import { audit } from '../audit/audit.service.js';
-import { createGmailAdapter } from '../notifications/channels/email.js';
+import { createSmtpMailAdapter } from '../notifications/channels/email.js';
 
 /** What each card asks for. `secret` fields are never sent back; leaving one blank keeps the saved value. */
 export const DEFINITIONS = {
   gmail: {
     label: 'Email (Gmail)',
     fields: [
-      { name: 'sender', label: 'Sender mailbox', type: 'email', required: true },
-      {
-        name: 'serviceAccountJson',
-        label: 'Service account key (JSON)',
-        type: 'json',
-        secret: true,
-      },
-      {
-        name: 'redirectTo',
-        label: 'Send every email to this address only (staging)',
-        type: 'email',
-      },
+      { name: 'sender', label: 'Gmail address', type: 'email', required: true },
+      { name: 'appPassword', label: 'App password', type: 'text', secret: true },
     ],
   },
   telegram: {
     label: 'Telegram',
-    fields: [
-      { name: 'botToken', label: 'Bot token', type: 'text', secret: true },
-      { name: 'botUsername', label: 'Bot username (without @)', type: 'text' },
-      {
-        name: 'webhookSecret',
-        label: 'Webhook secret (16+ characters)',
-        type: 'text',
-        secret: true,
-      },
-    ],
+    fields: [{ name: 'botToken', label: 'Bot token', type: 'text', secret: true }],
   },
   whatsapp: {
     label: 'WhatsApp',
@@ -46,8 +27,8 @@ export const DEFINITIONS = {
 };
 
 const REQUIRED_TO_ENABLE = {
-  gmail: ['sender', 'serviceAccountJson'],
-  telegram: ['botToken', 'botUsername', 'webhookSecret'],
+  gmail: ['sender', 'appPassword'],
+  telegram: ['botToken'],
   whatsapp: ['token', 'phoneId'],
 };
 
@@ -58,7 +39,14 @@ const def = (key) => {
 };
 
 /** Admin screen for channel credentials (gmail, telegram, whatsapp). Secrets are encrypted at rest and never returned. */
-export function createIntegrationsService({ prisma, crypto, runtimeConfig, env, fetchFn = fetch }) {
+export function createIntegrationsService({
+  prisma,
+  crypto,
+  runtimeConfig,
+  env,
+  fetchFn = fetch,
+  mailTransporter,
+}) {
   const view = (key, row, fields) => ({
     key,
     label: DEFINITIONS[key].label,
@@ -96,16 +84,8 @@ export function createIntegrationsService({ prisma, crypto, runtimeConfig, env, 
     const known = new Set(d.fields.map((f) => f.name));
     for (const name of Object.keys(fields))
       if (!known.has(name)) throw new AppError('VALIDATION_FAILED', `Unknown field ${name}`);
-    if (fields.serviceAccountJson) {
-      try {
-        const k = JSON.parse(fields.serviceAccountJson);
-        if (!k.client_email || !k.private_key) throw new Error();
-      } catch {
-        throw new AppError('VALIDATION_FAILED', 'That is not a service account key file');
-      }
-    }
-    if (fields.webhookSecret && fields.webhookSecret.length < 16)
-      throw new AppError('VALIDATION_FAILED', 'The webhook secret needs at least 16 characters');
+    if (typeof fields.appPassword === 'string')
+      fields.appPassword = fields.appPassword.replace(/\s+/g, '');
     await prisma.$transaction(async (tx) => {
       const { row, fields: current } = await readRow(key, tx);
       const next = { ...current };
@@ -158,21 +138,27 @@ export function createIntegrationsService({ prisma, crypto, runtimeConfig, env, 
     });
   }
 
+  /** Stores values SAF worked out itself (kept encrypted with the rest of the card). */
+  async function remember(key, extra) {
+    const { row, fields } = await readRow(key);
+    if (!row) return;
+    const next = { ...fields, ...extra };
+    await prisma.integrationCredential.update({
+      where: { key },
+      data: { configEnc: Buffer.from(crypto.encryptJson(next), 'utf8') },
+    });
+    runtimeConfig.invalidate();
+  }
+
   const checks = {
     async gmail({ fields }, { to }) {
-      if (!fields.sender || !fields.serviceAccountJson)
-        throw new Error('Save the sender mailbox and the service account key first');
+      if (!fields.sender || !fields.appPassword)
+        throw new Error('Enter the Gmail address and the app password first');
       if (!to) throw new Error('Say which address should receive the test email');
-      const k = JSON.parse(fields.serviceAccountJson);
-      await new JWT({
-        email: k.client_email,
-        key: k.private_key,
-        scopes: ['https://www.googleapis.com/auth/gmail.send'],
-        subject: fields.sender,
-      }).authorize();
-      await createGmailAdapter({
-        sender: fields.sender,
-        serviceAccountJson: fields.serviceAccountJson,
+      await createSmtpMailAdapter({
+        user: fields.sender,
+        appPassword: fields.appPassword,
+        transporter: mailTransporter,
       }).send({
         to,
         subject: 'SAF test email',
@@ -182,15 +168,21 @@ export function createIntegrationsService({ prisma, crypto, runtimeConfig, env, 
       return `Test email sent to ${to}`;
     },
     async telegram({ fields }) {
-      if (!fields.botToken) throw new Error('Save the bot token first');
+      if (!fields.botToken) throw new Error('Paste the bot token first');
       const res = await fetchFn(`https://api.telegram.org/bot${fields.botToken}/getMe`);
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.ok)
-        throw new Error(body.description ?? `Telegram answered ${res.status}`);
-      const name = body.result?.username;
-      if (fields.botUsername && name && fields.botUsername !== name)
-        throw new Error(`The token belongs to @${name}, not @${fields.botUsername}`);
-      return `Connected as @${name}`;
+        throw new Error(
+          res.status === 401 || res.status === 404
+            ? 'Telegram did not accept this token. Copy it again from BotFather.'
+            : (body.description ?? `Telegram answered ${res.status}`),
+        );
+      // The person never types the username or the webhook secret: SAF learns and creates them here.
+      await remember('telegram', {
+        botUsername: body.result?.username,
+        webhookSecret: fields.webhookSecret || randomBytes(24).toString('hex'),
+      });
+      return `Connected as @${body.result?.username}`;
     },
     async whatsapp({ fields }) {
       if (!fields.token || !fields.phoneId)

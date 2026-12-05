@@ -9,7 +9,7 @@ const calls = [];
 const put = (app, path, cookie) => request(app).put(path).set('Cookie', cookie).set(CSRF);
 
 /** The service over an in-memory store, so these cases never touch the shared whatsapp/telegram rows. */
-function fakeService(saved, fetchOverride) {
+function fakeService(saved, fetchOverride, mailTransporter) {
   const crypto = makeCrypto();
   const rows = { checked: false };
   const prisma = {
@@ -18,6 +18,10 @@ function fakeService(saved, fetchOverride) {
         saved[where.key]
           ? { isEnabled: true, configEnc: Buffer.from(crypto.encryptJson(saved[where.key])) }
           : null,
+      update: async ({ where, data }) => {
+        saved[where.key] = crypto.decryptJson(Buffer.from(data.configEnc).toString());
+        return {};
+      },
       updateMany: async ({ data }) => {
         rows.checked = data.lastCheckOk;
         return { count: 1 };
@@ -36,7 +40,18 @@ function fakeService(saved, fetchOverride) {
         json: async () => ({ display_phone_number: '+880 1700 000000' }),
       };
     });
-  return { svc: createIntegrationsService({ prisma, crypto, runtimeConfig, env, fetchFn }), rows };
+  return {
+    store: saved,
+    svc: createIntegrationsService({
+      prisma,
+      crypto,
+      runtimeConfig,
+      env,
+      fetchFn,
+      mailTransporter,
+    }),
+    rows,
+  };
 }
 
 describe.skipIf(!hasDb)(
@@ -78,7 +93,7 @@ describe.skipIf(!hasDb)(
       const res = await request(ctx.app).get('/api/v1/admin/integrations').set('Cookie', hr);
       expect(res.status).toBe(200);
       expect(res.body.data.map((c) => c.key)).toEqual(['gmail', 'telegram', 'whatsapp']);
-      const token = res.body.data[0].fields.find((f) => f.name === 'serviceAccountJson');
+      const token = res.body.data[0].fields.find((f) => f.name === 'appPassword');
       expect(token).toMatchObject({ secret: true, isSet: false });
       expect(token).not.toHaveProperty('value');
       expect(res.body.data[0].isConfigured).toBe(false);
@@ -89,33 +104,30 @@ describe.skipIf(!hasDb)(
         isEnabled: true,
       });
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toMatch(/sender, serviceAccountJson/);
+      expect(res.body.error.message).toMatch(/sender, appPassword/);
     });
 
     it('saves encrypted, keeps a blank secret, and the audit log holds names only', async () => {
-      const key = JSON.stringify({
-        client_email: 'sa@x.iam.gserviceaccount.com',
-        private_key: `pk-${run}`,
-      });
+      const pw = `abcd efgh ijkl ${run}`; // Google shows the code with spaces
       const saved = await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
         isEnabled: true,
-        fields: { sender: 'hr@example.test', serviceAccountJson: key },
+        fields: { sender: 'hr@example.test', appPassword: pw },
       });
       expect(saved.status).toBe(200);
-      expect(JSON.stringify(saved.body)).not.toContain(`pk-${run}`);
-      expect(saved.body.data.fields.find((f) => f.name === 'serviceAccountJson').isSet).toBe(true);
+      expect(JSON.stringify(saved.body)).not.toContain(run);
+      expect(saved.body.data.fields.find((f) => f.name === 'appPassword').isSet).toBe(true);
       const row = await ctx.prisma.integrationCredential.findUniqueOrThrow({
         where: { key: 'gmail' },
       });
-      expect(Buffer.from(row.configEnc).toString()).not.toContain(`pk-${run}`);
+      expect(Buffer.from(row.configEnc).toString()).not.toContain(run);
       expect(row.isEnabled).toBe(true);
 
       await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
-        fields: { serviceAccountJson: '', sender: 'jobs@example.test' },
+        fields: { appPassword: '', sender: 'jobs@example.test' },
       });
       const cfg = createRuntimeConfig({ ...ctx, env });
       expect(await cfg.get('gmail')).toMatchObject({
-        serviceAccountJson: key,
+        appPassword: pw.replace(/ /g, ''),
         sender: 'jobs@example.test',
         enabled: true,
       });
@@ -125,16 +137,33 @@ describe.skipIf(!hasDb)(
         orderBy: { id: 'desc' },
       });
       expect(JSON.stringify(log, (_, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain(
-        `pk-${run}`,
+        run,
       );
       expect(log.after.changedFields).toContain('sender');
     });
 
-    it('rejects a file that is not a service account key', async () => {
-      const res = await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
-        fields: { serviceAccountJson: '{"hello":1}' },
-      });
-      expect(res.status).toBe(400);
+    it('test connection (Gmail) sends a test email and explains a wrong password in plain words', async () => {
+      const sentMail = [];
+      let fail = false;
+      const transporter = {
+        sendMail: async (m) => {
+          if (fail)
+            throw Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 });
+          sentMail.push(m);
+          return { messageId: 'm1' };
+        },
+      };
+      const { svc } = fakeService(
+        { gmail: { sender: 'hr@example.test', appPassword: 'abcdefghijklmnop' } },
+        undefined,
+        transporter,
+      );
+      expect(await svc.test({}, 'gmail', { to: 'me@example.test' })).toMatchObject({ ok: true });
+      expect(sentMail[0]).toMatchObject({ from: 'hr@example.test', to: 'me@example.test' });
+      fail = true;
+      const bad = await svc.test({}, 'gmail', { to: 'me@example.test' });
+      expect(bad.ok).toBe(false);
+      expect(bad.message).toMatch(/Gmail address or the app password/);
     });
 
     it('test connection (WhatsApp) calls the provider with the saved token and remembers the result', async () => {
@@ -149,26 +178,32 @@ describe.skipIf(!hasDb)(
       expect(rows.checked).toBe(true);
     });
 
-    it('a Telegram token that belongs to another bot is reported, without leaking the token', async () => {
-      const { svc } = fakeService(
-        {
-          telegram: {
-            botToken: '123:SECRETTOKEN',
-            botUsername: 'mine_bot',
-            webhookSecret: 'x'.repeat(20),
-          },
-        },
+    it('Telegram: the username and webhook secret are filled in by SAF; a wrong token gets a plain message without the token', async () => {
+      const { svc, store } = fakeService(
+        { telegram: { botToken: '123:SECRETTOKEN' } },
         async () => ({
           ok: true,
           status: 200,
-          json: async () => ({ ok: true, result: { username: 'other_bot' } }),
+          json: async () => ({ ok: true, result: { username: 'saf_bot' } }),
         }),
       );
-      const r = await svc.test({}, 'telegram');
-      expect(r.ok).toBe(false);
-      expect(r.message).toMatch(/other_bot/);
-      expect(r.message).not.toContain('SECRETTOKEN');
+      expect(await svc.test({}, 'telegram')).toMatchObject({
+        ok: true,
+        message: 'Connected as @saf_bot',
+      });
+      expect(store.telegram.botUsername).toBe('saf_bot');
+      expect(store.telegram.webhookSecret).toHaveLength(48);
       await expect(svc.registerTelegramWebhook()).rejects.toThrow(/https/);
+
+      const bad = fakeService({ telegram: { botToken: '123:SECRETTOKEN' } }, async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ ok: false, description: 'Unauthorized' }),
+      }));
+      const r = await bad.svc.test({}, 'telegram');
+      expect(r.ok).toBe(false);
+      expect(r.message).toMatch(/BotFather/);
+      expect(r.message).not.toContain('SECRETTOKEN');
     });
   },
 );

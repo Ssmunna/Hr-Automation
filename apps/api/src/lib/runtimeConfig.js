@@ -31,6 +31,7 @@ export function createRuntimeConfig({ prisma, crypto, env }) {
       return {
         enabled: s.isEnabled ?? env.MAIL_TRANSPORT === 'gmail',
         sender: pick(s, 'sender', env.GMAIL_SENDER),
+        appPassword: pick(s, 'appPassword', undefined),
         serviceAccountJson: pick(s, 'serviceAccountJson', undefined),
         serviceAccountPath: env.GOOGLE_SA_JSON_PATH,
         redirectTo: pick(s, 'redirectTo', env.MAIL_REDIRECT_TO),

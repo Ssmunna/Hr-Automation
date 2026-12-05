@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { JWT } from 'google-auth-library';
 import { readFileSync } from 'node:fs';
@@ -68,3 +69,36 @@ export function withRedirect(adapter, redirectTo) {
 }
 
 export { PermanentError };
+
+/**
+ * Gmail with an "app password" (the easy setup: the Gmail address and a 16-letter code from the Google account).
+ * `transporter` is injectable for tests.
+ */
+export function createSmtpMailAdapter({ user, appPassword, transporter }) {
+  const pass = String(appPassword ?? '').replace(/\s+/g, '');
+  const mail =
+    transporter ??
+    nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+  return {
+    async send({ to, subject, html, text, attachments = [] }) {
+      try {
+        const info = await mail.sendMail({ from: user, to, subject, html, text, attachments });
+        return { providerMessageId: info.messageId };
+      } catch (err) {
+        if (err.code === 'EAUTH' || err.responseCode === 535)
+          throw new PermanentError(
+            'Google did not accept the Gmail address or the app password. Check both and try again.',
+          );
+        if (typeof err.responseCode === 'number' && err.responseCode < 500)
+          throw new RetryableError(err.message); // 4xx: try again later
+        if (typeof err.responseCode === 'number') throw new PermanentError(err.message);
+        throw new RetryableError(err.message); // network error
+      }
+    },
+  };
+}

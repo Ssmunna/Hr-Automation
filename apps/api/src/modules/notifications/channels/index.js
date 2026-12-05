@@ -1,4 +1,9 @@
-import { createConsoleMailAdapter, createGmailAdapter, withRedirect } from './email.js';
+import {
+  createConsoleMailAdapter,
+  createGmailAdapter,
+  createSmtpMailAdapter,
+  withRedirect,
+} from './email.js';
 import { createTelegramAdapter } from './telegram.js';
 import { createWhatsAppAdapter } from './whatsapp.js';
 
@@ -15,15 +20,22 @@ export function createChannels(runtimeConfig, logger) {
       async send(message) {
         const cfg = await runtimeConfig.get('gmail');
         if (!cfg.enabled) return consoleMail.send(message);
-        const sig = JSON.stringify([cfg.sender, cfg.serviceAccountJson, cfg.serviceAccountPath]);
+        const sig = JSON.stringify([
+          cfg.sender,
+          cfg.appPassword,
+          cfg.serviceAccountJson,
+          cfg.serviceAccountPath,
+        ]);
         if (gmail.sig !== sig)
           gmail = {
             sig,
-            adapter: createGmailAdapter({
-              sender: cfg.sender,
-              serviceAccountPath: cfg.serviceAccountPath,
-              serviceAccountJson: cfg.serviceAccountJson,
-            }),
+            adapter: cfg.appPassword
+              ? createSmtpMailAdapter({ user: cfg.sender, appPassword: cfg.appPassword })
+              : createGmailAdapter({
+                  sender: cfg.sender,
+                  serviceAccountPath: cfg.serviceAccountPath,
+                  serviceAccountJson: cfg.serviceAccountJson,
+                }),
           };
         return withRedirect(gmail.adapter, cfg.redirectTo).send(message);
       },

@@ -21,16 +21,16 @@ const cards = (whatsappSet = false) => ({
         fields: [
           {
             name: 'sender',
-            label: 'Sender mailbox',
+            label: 'Gmail address',
             type: 'email',
             secret: false,
             required: true,
             value: null,
           },
           {
-            name: 'serviceAccountJson',
-            label: 'Service account key (JSON)',
-            type: 'json',
+            name: 'appPassword',
+            label: 'App password',
+            type: 'text',
             secret: true,
             required: false,
             isSet: false,
@@ -101,28 +101,81 @@ describe('integrations screen', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens a modal from a card, saves the fields and the on switch, then tests the connection', async () => {
+  it('Connect saves switched off, tests with a real test email, and only then switches on', async () => {
+    const order: string[] = [];
     const calls = mockApi({
       ...base,
       'GET /admin/integrations': cards(),
-      'PUT /admin/integrations/telegram': { body: { data: {} } },
-      'POST /admin/integrations/telegram/test': {
-        body: { data: { ok: true, message: 'Connected as @saf_bot' } },
+      'PUT /admin/integrations/gmail': (c: { body?: unknown }) => {
+        order.push(`PUT enabled=${(c.body as { isEnabled?: boolean })?.isEnabled}`);
+        return { body: { data: {} } };
+      },
+      'POST /admin/integrations/gmail/test': () => {
+        order.push('TEST');
+        return { body: { data: { ok: true, message: 'Test email sent' } } };
       },
     });
     const user = userEvent.setup();
     renderApp('/app/admin/integrations');
-    await user.click(await screen.findByRole('button', { name: 'Telegram' }));
+    await user.click(await screen.findByRole('button', { name: 'Email (Gmail)' }));
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Bot token'), '123:abc');
-    await user.click(within(dialog).getByLabelText('Turn Telegram on'));
-    await user.click(within(dialog).getByRole('button', { name: 'Test connection' }));
-    expect(await within(dialog).findByText('Connected as @saf_bot')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Register webhook' })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(
+      within(dialog).getByRole('link', { name: 'Open the Google App passwords page' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/sends a test email to admin@example.test/),
+    ).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Gmail address'), 'hr@company.test');
+    await user.type(within(dialog).getByLabelText('App password'), 'abcd efgh ijkl mnop');
+    await user.click(within(dialog).getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    const put = calls.find((c) => c.method === 'PUT' && c.path === '/admin/integrations/telegram');
-    expect(put?.body).toEqual({ isEnabled: true, fields: { botToken: '123:abc' } });
+    expect(order).toEqual(['PUT enabled=false', 'TEST', 'PUT enabled=true']);
+    const first = calls.find((c) => c.method === 'PUT');
+    expect(first?.body).toEqual({
+      isEnabled: false,
+      fields: { sender: 'hr@company.test', appPassword: 'abcd efgh ijkl mnop' },
+    });
+    const test = calls.find((c) => c.method === 'POST');
+    expect(test?.body).toEqual({ to: 'admin@example.test' });
+  });
+
+  it('a failed test keeps it off and says why', async () => {
+    const calls = mockApi({
+      ...base,
+      'GET /admin/integrations': cards(),
+      'PUT /admin/integrations/gmail': { body: { data: {} } },
+      'POST /admin/integrations/gmail/test': {
+        body: {
+          data: {
+            ok: false,
+            message: 'Google did not accept the Gmail address or the app password.',
+          },
+        },
+      },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/integrations');
+    await user.click(await screen.findByRole('button', { name: 'Email (Gmail)' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByText(/did not accept the Gmail address/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('a connected card offers Turn off', async () => {
+    const calls = mockApi({
+      ...base,
+      'GET /admin/integrations': cards(true),
+      'PUT /admin/integrations/whatsapp': { body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/integrations');
+    await user.click(await screen.findByRole('button', { name: 'WhatsApp' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ isEnabled: false });
   });
 
   it('a saved secret is not shown in the modal, only that it is saved', async () => {
@@ -133,22 +186,5 @@ describe('integrations screen', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Saved. Leave empty to keep it.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Access token')).toHaveValue('');
-  });
-
-  it('shows a failed test in red with the reason', async () => {
-    mockApi({
-      ...base,
-      'GET /admin/integrations': cards(),
-      'POST /admin/integrations/whatsapp/test': {
-        body: { data: { ok: false, message: 'Invalid OAuth access token' } },
-      },
-    });
-    const user = userEvent.setup();
-    renderApp('/app/admin/integrations');
-    await user.click(await screen.findByRole('button', { name: 'WhatsApp' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Test connection' }));
-    expect(await within(dialog).findByText('Invalid OAuth access token')).toBeInTheDocument();
-    expect(within(dialog).getByText('It did not work')).toBeInTheDocument();
   });
 });

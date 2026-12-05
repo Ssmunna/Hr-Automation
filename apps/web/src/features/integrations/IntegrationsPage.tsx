@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Mail, MessageCircle, Send, type LucideIcon } from 'lucide-react';
@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/input';
 import { Banner } from '@/components/saf/Banner';
 import { Field } from '@/components/saf/Field';
 import { PageHeader } from '@/components/saf/PageHeader';
@@ -50,7 +49,7 @@ const META: Record<Integration['key'], { icon: LucideIcon; blurb: string; intro:
     icon: Mail,
     blurb: 'Sends every SAF email: offers, interview invitations, rejections.',
     intro:
-      'SAF sends every email as this mailbox (a Google Workspace service account with domain-wide delegation). While it is off, emails are only written to the server log.',
+      'SAF will send every email from this Gmail account. Until it is connected, no email leaves SAF.',
   },
   telegram: {
     icon: Send,
@@ -101,6 +100,13 @@ function IntegrationCard({ item, onOpen }: { item: Integration; onOpen: () => vo
   );
 }
 
+const GMAIL_STEPS = [
+  'Sign in to the Gmail account SAF should send from.',
+  'Turn on 2-Step Verification for that Google account (Google asks for this first).',
+  'Open the App passwords page, type "SAF" as the name and press Create.',
+  'Copy the 16 letters Google shows and paste them below.',
+];
+
 function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -112,17 +118,12 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
       ]),
     );
   const [values, setValues] = useState(initial);
-  const [enabled, setEnabled] = useState(item.isEnabled);
-  const [to, setTo] = useState('');
   const [result, setResult] = useState<CheckResult | null>(null);
-  const [busy, setBusy] = useState<'save' | 'test' | 'webhook' | null>(null);
-
-  useEffect(() => {
-    if (!to && me?.user.email) setTo(me.user.email);
-  }, [me, to]);
+  const [busy, setBusy] = useState<'connect' | 'off' | 'webhook' | null>(null);
+  const connected = item.isEnabled && item.isConfigured;
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'integrations'] });
-  const run = async (kind: 'save' | 'test' | 'webhook', fn: () => Promise<void>) => {
+  const run = async (kind: 'connect' | 'off' | 'webhook', fn: () => Promise<void>) => {
     setBusy(kind);
     try {
       await fn();
@@ -132,19 +133,28 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
       setBusy(null);
     }
   };
-  const save = () =>
-    run('save', async () => {
-      await put(`/admin/integrations/${item.key}`, { isEnabled: enabled, fields: values });
-      toast.success(`${item.label} saved.`);
+
+  /** Save, try it for real, and only then switch it on, so a wrong password never leaves SAF half connected. */
+  const connect = () =>
+    run('connect', async () => {
+      setResult(null);
+      await put(`/admin/integrations/${item.key}`, { isEnabled: item.isEnabled, fields: values });
+      const check = await post<CheckResult>(`/admin/integrations/${item.key}/test`, {
+        to: me?.user.email,
+      });
       await refresh();
+      if (!check.ok) return setResult(check);
+      await put(`/admin/integrations/${item.key}`, { isEnabled: true });
+      await refresh();
+      toast.success(`${item.label} is connected.`);
       onClose();
     });
-  const test = () =>
-    run('test', async () => {
-      setResult(
-        await post<CheckResult>(`/admin/integrations/${item.key}/test`, { to: to || undefined }),
-      );
+  const turnOff = () =>
+    run('off', async () => {
+      await put(`/admin/integrations/${item.key}`, { isEnabled: false });
       await refresh();
+      toast.success(`${item.label} is turned off.`);
+      onClose();
     });
   const webhook = () =>
     run('webhook', async () => {
@@ -156,6 +166,23 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
       <DialogContent className="max-h-[90vh] max-w-[520px] overflow-y-auto">
         <DialogTitle>{item.label}</DialogTitle>
         <DialogDescription className="mt-1">{META[item.key].intro}</DialogDescription>
+        {item.key === 'gmail' && (
+          <ol className="mt-4 list-decimal space-y-1 rounded-md bg-muted/60 py-3 pl-8 pr-4 text-body">
+            {GMAIL_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+            <li className="list-none pl-0 pt-1">
+              <a
+                href="https://myaccount.google.com/apppasswords"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline"
+              >
+                Open the Google App passwords page
+              </a>
+            </li>
+          </ol>
+        )}
         <div className="mt-4 grid gap-4">
           {item.fields.map((f) =>
             f.type === 'boolean' ? (
@@ -174,42 +201,30 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
                 label={f.label}
                 hint={f.secret && f.isSet ? 'Saved. Leave empty to keep it.' : undefined}
               >
-                {f.type === 'json' ? (
-                  <Textarea
-                    rows={4}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={f.isSet ? '••••••••  (saved)' : '{ "type": "service_account", … }'}
-                    value={String(values[f.name] ?? '')}
-                    onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
-                  />
-                ) : (
-                  <Input
-                    type={f.secret ? 'password' : f.type === 'email' ? 'email' : 'text'}
-                    autoComplete="off"
-                    placeholder={f.isSet ? '••••••••  (saved)' : undefined}
-                    value={String(values[f.name] ?? '')}
-                    onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
-                  />
-                )}
+                <Input
+                  type={f.secret ? 'password' : f.type === 'email' ? 'email' : 'text'}
+                  autoComplete="off"
+                  placeholder={
+                    f.isSet
+                      ? '••••••••  (saved)'
+                      : f.name === 'appPassword'
+                        ? 'abcd efgh ijkl mnop'
+                        : f.name === 'sender'
+                          ? 'hr@yourcompany.com'
+                          : undefined
+                  }
+                  value={String(values[f.name] ?? '')}
+                  onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+                />
               </Field>
             ),
           )}
-          <label className="flex items-center gap-2 text-body font-medium">
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={enabled}
-              onChange={(e) => setEnabled(e.target.checked)}
-            />
-            Turn {item.label} on
-          </label>
-          {item.key === 'gmail' && (
-            <Field label="Send the test email to">
-              <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} />
-            </Field>
-          )}
         </div>
+        {item.key === 'gmail' && me?.user.email && (
+          <p className="mt-4 text-small text-muted-foreground">
+            When you press Connect, SAF sends a test email to {me.user.email}.
+          </p>
+        )}
         {result && (
           <Banner
             kind={result.ok ? 'green' : 'red'}
@@ -219,14 +234,13 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
             {result.message}
           </Banner>
         )}
-        <p className="mt-4 text-small text-muted-foreground">
-          Test uses what is saved, so press Save first.
-        </p>
-        <DialogFooter className="mt-2 flex-wrap">
-          <Button variant="outline" onClick={test} disabled={busy !== null}>
-            {busy === 'test' ? 'Testing…' : 'Test connection'}
-          </Button>
-          {item.key === 'telegram' && (
+        <DialogFooter className="mt-4 flex-wrap">
+          {connected && (
+            <Button variant="outline" onClick={turnOff} disabled={busy !== null}>
+              Turn off
+            </Button>
+          )}
+          {item.key === 'telegram' && connected && (
             <Button variant="outline" onClick={webhook} disabled={busy !== null}>
               Register webhook
             </Button>
@@ -234,8 +248,8 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={busy !== null}>
-            {busy === 'save' ? 'Saving…' : 'Save'}
+          <Button onClick={connect} disabled={busy !== null}>
+            {busy === 'connect' ? 'Connecting…' : connected ? 'Save changes' : 'Connect'}
           </Button>
         </DialogFooter>
       </DialogContent>
