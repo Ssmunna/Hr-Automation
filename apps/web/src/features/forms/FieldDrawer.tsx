@@ -45,6 +45,17 @@ export const TYPE_LABEL: Record<FieldType, string> = {
   URL: 'Link',
 };
 const WITH_OPTIONS: FieldType[] = ['SELECT', 'MULTISELECT', 'RADIO'];
+const HAS_PLACEHOLDER: FieldType[] = [
+  'TEXT',
+  'TEXTAREA',
+  'EMAIL',
+  'PHONE',
+  'NUMBER',
+  'CURRENCY',
+  'URL',
+];
+/** What a field can be turned into: everything a person types or picks (a section heading and a system field stay as they are). */
+const CHANGEABLE = (Object.keys(TYPE_LABEL) as FieldType[]).filter((t) => t !== 'SECTION');
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -72,8 +83,10 @@ export function FieldDrawer({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const type = (field?.type ?? newType)!;
   const system = Boolean(field?.systemKey);
+  const [type, setType] = useState<FieldType>((field?.type ?? newType)!);
+  // A key that went out in a published version keeps its type (reports would mix two meanings); a new field can pick freely.
+  const typeLocked = system || (Boolean(field) && keyLocked);
   const [label, setLabel] = useState(field?.label ?? '');
   const [key, setKey] = useState(field?.key ?? '');
   const [keyTouched, setKeyTouched] = useState(Boolean(field));
@@ -89,6 +102,8 @@ export function FieldDrawer({
   const [min, setMin] = useState(String(field?.config.min ?? ''));
   const [max, setMax] = useState(String(field?.config.max ?? ''));
   const [maxLength, setMaxLength] = useState(String(field?.config.maxLength ?? ''));
+  const [minLength, setMinLength] = useState(String(field?.config.minLength ?? ''));
+  const [placeholder, setPlaceholder] = useState(String(field?.config.placeholder ?? ''));
   const [scale, setScale] = useState(String(field?.config.scale ?? 5));
   const [accept, setAccept] = useState(((field?.config.accept as string[]) ?? []).join(', '));
   const [maxFiles, setMaxFiles] = useState(String(field?.config.maxFiles ?? 1));
@@ -123,17 +138,22 @@ export function FieldDrawer({
   }
 
   function buildConfig() {
-    const c: Record<string, unknown> = { ...(field?.config ?? {}) };
+    // Settings of the old type (options, limits…) must not follow the field to its new type.
+    const kept = field && type === field.type ? field.config : { help: field?.config.help };
+    const c: Record<string, unknown> = { ...kept };
     const set = (k: string, v: unknown) => (v === '' || v == null ? delete c[k] : (c[k] = v));
     set('help', help.trim());
+    if (HAS_PLACEHOLDER.includes(type)) set('placeholder', placeholder.trim());
     if (type === 'SECTION') set('text', text.trim());
     if (WITH_OPTIONS.includes(type)) c.options = parseOptions();
     if (['NUMBER', 'CURRENCY'].includes(type)) {
       set('min', min === '' ? '' : Number(min));
       set('max', max === '' ? '' : Number(max));
     }
-    if (['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type))
+    if (['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type)) {
+      set('minLength', minLength === '' ? '' : Number(minLength));
       set('maxLength', maxLength === '' ? '' : Number(maxLength));
+    }
     if (type === 'RATING') c.scale = Number(scale) || 5;
     if (['FILE', 'IMAGE'].includes(type)) {
       const list = accept
@@ -181,6 +201,7 @@ export function FieldDrawer({
         await patch(`/form-fields/${field.id}`, {
           ...body,
           ...(keyLocked || system ? {} : { key: effectiveKey }),
+          ...(type !== field.type ? { type } : {}),
         });
       else await post(`/form-versions/${versionId}/fields`, { ...body, key: effectiveKey, type });
       onSaved();
@@ -195,7 +216,7 @@ export function FieldDrawer({
   return (
     <SheetContent aria-describedby={undefined}>
       <div>
-        <DialogTitle>{field ? 'Edit field' : `New field: ${TYPE_LABEL[type]}`}</DialogTitle>
+        <DialogTitle>{field ? 'Edit field' : 'New field'}</DialogTitle>
         <DialogDescription>
           {system ? (
             <span className="inline-flex items-center gap-1">
@@ -209,6 +230,30 @@ export function FieldDrawer({
       </div>
       {error && <Banner kind="red">{error}</Banner>}
       <div className="flex flex-1 flex-col gap-4">
+        {type !== 'SECTION' && (
+          <Field
+            label="Input type"
+            hint={
+              typeLocked && field
+                ? system
+                  ? 'The type of a system field cannot change.'
+                  : 'This field was published, so its type is fixed. To collect it differently, add a new field.'
+                : 'How the person answers: a short line, a long box, a number, a dropdown, a file…'
+            }
+          >
+            <Select
+              value={type}
+              disabled={typeLocked && Boolean(field)}
+              onChange={(e) => setType(e.target.value as FieldType)}
+            >
+              {CHANGEABLE.map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_LABEL[t]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Label">
           <Input value={label} onChange={(e) => setLabel(e.target.value)} />
         </Field>
@@ -278,10 +323,28 @@ export function FieldDrawer({
             </Field>
           </div>
         )}
-        {['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type) && (
-          <Field label="Longest answer (characters)">
-            <Input type="number" value={maxLength} onChange={(e) => setMaxLength(e.target.value)} />
+        {HAS_PLACEHOLDER.includes(type) && (
+          <Field label="Placeholder" hint="Faint example text shown inside the empty box.">
+            <Input value={placeholder} onChange={(e) => setPlaceholder(e.target.value)} />
           </Field>
+        )}
+        {['TEXT', 'TEXTAREA', 'RICH_TEXT'].includes(type) && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Shortest answer (characters)">
+              <Input
+                type="number"
+                value={minLength}
+                onChange={(e) => setMinLength(e.target.value)}
+              />
+            </Field>
+            <Field label="Longest answer (characters)">
+              <Input
+                type="number"
+                value={maxLength}
+                onChange={(e) => setMaxLength(e.target.value)}
+              />
+            </Field>
+          </div>
         )}
         {type === 'RATING' && (
           <Field label="Scale (1 to …)">

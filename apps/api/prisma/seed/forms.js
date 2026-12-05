@@ -59,9 +59,20 @@ export const FORMS = [
         },
       }),
       f('sec_background', 'Education & experience', 'SECTION'),
-      f('education', 'Highest degree, institute and year', 'TEXTAREA', {
+      f('education_degree', 'Highest degree or exam', 'TEXT', {
         required: true,
-        config: { maxLength: 2000 },
+        config: { maxLength: 200, placeholder: 'e.g. BSc in Computer Science' },
+      }),
+      f('education_institute', 'Institute', 'TEXT', {
+        required: true,
+        config: { maxLength: 200, placeholder: 'e.g. BUET' },
+      }),
+      f('education_year', 'Passing year', 'NUMBER', {
+        required: true,
+        config: { min: 1970, max: 2100, integer: true, placeholder: 'e.g. 2022' },
+      }),
+      f('education_result', 'Result or CGPA', 'TEXT', {
+        config: { maxLength: 60, placeholder: 'e.g. 3.75 out of 4.00' },
       }),
       f('experience', 'Work experience', 'TEXTAREA', { config: { maxLength: 3000 } }),
       f('experience_years', 'Years of experience', 'NUMBER', {

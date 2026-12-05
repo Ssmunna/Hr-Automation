@@ -42,6 +42,14 @@ interface Detail extends Row {
   cv: { name: string; mimeType: string; url: string } | null;
 }
 
+const isEducation = (key: string) => key === 'education' || key.startsWith('education_');
+/** "BSc in CSE · BUET · 2019 · 3.75": the education answers (one field each, or the older single box) on one line. */
+const educationLine = (answers: { key: string; value: unknown }[]) =>
+  answers
+    .filter((a) => isEducation(a.key) && a.value != null && a.value !== '')
+    .map((a) => String(a.value))
+    .join(' · ');
+
 const LABEL: Record<Decision, { text: string; tone: string }> = {
   SHORTLIST: { text: 'Shortlisted', tone: 'text-tone-green-fg [&>i]:bg-tone-green-dot' },
   NOT_SHORTLIST: { text: 'Not shortlisted', tone: 'text-tone-red-fg [&>i]:bg-tone-red-dot' },
@@ -322,7 +330,10 @@ function SortingContent() {
                   </dd>
                 </div>
                 {detail.data?.answers
-                  .filter((a) => !['experience_years', 'experience', 'education'].includes(a.key))
+                  .filter(
+                    (a) =>
+                      !['experience_years', 'experience'].includes(a.key) && !isEducation(a.key),
+                  )
                   .slice(0, 5)
                   .map((a) => (
                     <div key={a.key}>
@@ -333,8 +344,14 @@ function SortingContent() {
                     </div>
                   ))}
               </dl>
+              {educationLine(detail.data?.answers ?? []) && (
+                <div className="mt-3 border-t border-border pt-3">
+                  <p className="text-caption text-muted-foreground">Education</p>
+                  <p className="text-body">{educationLine(detail.data?.answers ?? [])}</p>
+                </div>
+              )}
               {detail.data?.answers
-                .filter((a) => ['education', 'experience'].includes(a.key))
+                .filter((a) => a.key === 'experience')
                 .map((a) => (
                   <div key={a.key} className="mt-3 border-t border-border pt-3">
                     <p className="text-caption text-muted-foreground">{a.label}</p>

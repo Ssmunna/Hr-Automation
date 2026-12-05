@@ -76,7 +76,9 @@ test('E2E-01 tech circular: apply → shortlist → approve → book → both li
   await mobile.getByLabel(/^National ID number/).fill('1990123456789');
   const next = () => mobile.getByRole('button', { name: 'Next' }).click(); // four steps, one Next between each
   await next();
-  await mobile.getByLabel(/^Highest degree/).fill('BSc in CSE, BUET, 2019');
+  await mobile.getByLabel(/^Highest degree/).fill('BSc in CSE');
+  await mobile.getByLabel(/^Institute/).fill('BUET, Dhaka');
+  await mobile.getByLabel(/^Passing year/).fill('2019');
   await mobile.getByLabel(/^Years of experience/).fill('4');
   await next();
   await mobile.getByLabel(/^Expected salary/).fill('75000');

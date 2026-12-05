@@ -33,7 +33,9 @@ const detail = (id: string) => ({
   answers: [
     { key: 'experience_years', label: 'Years of experience', type: 'NUMBER', value: 3 },
     { key: 'can_join', label: 'Can join within 30 days?', type: 'RADIO', value: 'yes' },
-    { key: 'education', label: 'Education', type: 'TEXTAREA', value: 'BBA in Marketing' },
+    { key: 'education_degree', label: 'Highest degree', type: 'TEXT', value: 'BBA in Marketing' },
+    { key: 'education_institute', label: 'Institute', type: 'TEXT', value: 'Dhaka University' },
+    { key: 'education_year', label: 'Passing year', type: 'NUMBER', value: 2022 },
   ],
   cv: { name: 'cv.pdf', mimeType: 'application/pdf', url: '/api/v1/files/download?t=abc' },
 });
@@ -66,7 +68,7 @@ describe('sorting page', () => {
       '/api/v1/files/download?t=abc&inline=1',
     );
     expect(await screen.findByText('BDT 35,000')).toBeInTheDocument();
-    expect(screen.getByText('BBA in Marketing')).toBeInTheDocument();
+    expect(screen.getByText('BBA in Marketing · Dhaka University · 2022')).toBeInTheDocument();
     expect(screen.getByText('Can join within 30 days')).toBeInTheDocument();
     expect(
       screen.getByRole('button', {

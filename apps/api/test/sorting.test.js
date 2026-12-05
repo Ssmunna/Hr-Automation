@@ -67,7 +67,9 @@ describe.skipIf(!hasDb)('CV sorting and shortlist submit (SO-01 … SO-08)', () 
           full_name: name,
           email: person.email,
           experience_years: 3,
-          education: 'BSc in CSE',
+          education_degree: 'BSc in CSE',
+          education_institute: 'BUET',
+          education_year: 2019,
           can_join_immediately: 'yes',
         },
       },
@@ -158,7 +160,7 @@ describe.skipIf(!hasDb)('CV sorting and shortlist submit (SO-01 … SO-08)', () 
         .set('Cookie', c.sorter)
     ).body.data;
     const keys = detail.answers.map((a) => a.key);
-    expect(keys).toEqual(expect.arrayContaining(['experience_years', 'education']));
+    expect(keys).toEqual(expect.arrayContaining(['experience_years', 'education_degree']));
     for (const hidden of ['email', 'phone', 'nid', 'address', 'father_name', 'full_name'])
       expect(keys).not.toContain(hidden);
     const draft = await post(app, '/api/v1/circulars', c.hr).send({

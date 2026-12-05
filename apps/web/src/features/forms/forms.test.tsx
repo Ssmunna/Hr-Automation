@@ -185,6 +185,47 @@ describe('form editor', () => {
     expect(screen.getByLabelText('Required')).toBeChecked();
   });
 
+  it('edit: the input type, required, placeholder and limits can all be changed on a new field; a published one keeps its type', async () => {
+    const withNew = detail({
+      ...withDraft,
+      draft: {
+        ...draft,
+        fields: [...draft.fields, field('f3', 'portfolio', 'Portfolio', { position: 3 })],
+      },
+    });
+    const calls = mockApi({
+      ...base,
+      'GET /forms/7': { body: { data: withNew } },
+      'PATCH /form-fields/f3': { body: { data: {} } },
+    });
+    const user = userEvent.setup();
+    renderApp('/app/admin/forms/7');
+
+    // a field that went out in a published version: its type is fixed
+    await user.click(await screen.findByRole('button', { name: 'Edit Expected salary' }));
+    expect(await screen.findByLabelText('Input type')).toBeDisabled();
+    await user.keyboard('{Escape}');
+
+    // a new field: pick any type, make it required, add a placeholder
+    await user.click(await screen.findByRole('button', { name: 'Edit Portfolio' }));
+    const type = await screen.findByLabelText('Input type');
+    expect(type).toBeEnabled();
+    await user.selectOptions(type, 'TEXTAREA');
+    await user.click(screen.getByLabelText('Required'));
+    await user.type(screen.getByLabelText('Placeholder'), 'Link to your best work');
+    await user.type(screen.getByLabelText('Longest answer (characters)'), '300');
+    await user.click(screen.getByRole('button', { name: 'Save field' }));
+    await vi.waitFor(() =>
+      expect(
+        calls.find((c) => c.method === 'PATCH' && c.path === '/form-fields/f3')?.body,
+      ).toMatchObject({
+        type: 'TEXTAREA',
+        required: true,
+        config: { placeholder: 'Link to your best work', maxLength: 300 },
+      }),
+    );
+  });
+
   it('options fields need at least one option', async () => {
     const calls = mockApi({ ...base, 'GET /forms/7': { body: { data: withDraft } } });
     const user = userEvent.setup();
