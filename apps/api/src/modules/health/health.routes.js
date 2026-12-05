@@ -40,15 +40,13 @@ export function healthRouter({ prisma, redis, storage, version }) {
     // stopped, and no email or notification leaves the system. That shows as degraded, without failing the API itself.
     const worker =
       backlog && backlog.oldestPendingOutboxSeconds > STALLED_AFTER_SECONDS ? 'stalled' : 'ok';
-    res
-      .status(ok ? 200 : 503)
-      .json({
-        status: ok && worker === 'ok' ? 'ok' : 'degraded',
-        version,
-        checks,
-        worker,
-        backlog,
-      });
+    res.status(ok ? 200 : 503).json({
+      status: ok && worker === 'ok' ? 'ok' : 'degraded',
+      version,
+      checks,
+      worker,
+      backlog,
+    });
   });
   return router;
 }
