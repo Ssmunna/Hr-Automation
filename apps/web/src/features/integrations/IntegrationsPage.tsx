@@ -31,7 +31,7 @@ interface FieldView {
   value?: string | boolean | null;
 }
 interface Integration {
-  key: 'gmail' | 'telegram' | 'whatsapp';
+  key: 'email' | 'telegram' | 'whatsapp';
   label: string;
   isEnabled: boolean;
   isConfigured: boolean;
@@ -45,11 +45,11 @@ interface CheckResult {
 }
 
 const META: Record<Integration['key'], { icon: LucideIcon; blurb: string; intro: string }> = {
-  gmail: {
+  email: {
     icon: Mail,
     blurb: 'Sends every SAF email: offers, interview invitations, rejections.',
     intro:
-      'SAF will send every email from this Gmail account. Until it is connected, no email leaves SAF.',
+      'SAF sends every email through this mailbox. Use the mail settings from your email provider (Hostinger, Gmail, Outlook…). Until it is connected, no email leaves SAF.',
   },
   telegram: {
     icon: Send,
@@ -100,12 +100,12 @@ function IntegrationCard({ item, onOpen }: { item: Integration; onOpen: () => vo
   );
 }
 
-const GMAIL_STEPS = [
-  'Sign in to the Gmail account SAF should send from.',
-  'Turn on 2-Step Verification for that Google account (Google asks for this first).',
-  'Open the App passwords page, type "SAF" as the name and press Create.',
-  'Copy the 16 letters Google shows and paste them below.',
-];
+const PLACEHOLDER: Record<string, string> = {
+  host: 'smtp.hostinger.com',
+  port: '465',
+  username: 'hr@yourcompany.com',
+  fromName: 'Second Source HR',
+};
 
 function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => void }) {
   const qc = useQueryClient();
@@ -114,7 +114,7 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
     Object.fromEntries(
       item.fields.map((f) => [
         f.name,
-        f.secret ? '' : (f.value ?? (f.type === 'boolean' ? true : '')),
+        f.secret ? '' : (f.value ?? (f.type === 'boolean' ? true : f.name === 'port' ? '465' : '')),
       ]),
     );
   const [values, setValues] = useState(initial);
@@ -166,23 +166,6 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
       <DialogContent className="max-h-[90vh] max-w-[520px] overflow-y-auto">
         <DialogTitle>{item.label}</DialogTitle>
         <DialogDescription className="mt-1">{META[item.key].intro}</DialogDescription>
-        {item.key === 'gmail' && (
-          <ol className="mt-4 list-decimal space-y-1 rounded-md bg-muted/60 py-3 pl-8 pr-4 text-body">
-            {GMAIL_STEPS.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-            <li className="list-none pl-0 pt-1">
-              <a
-                href="https://myaccount.google.com/apppasswords"
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-primary underline"
-              >
-                Open the Google App passwords page
-              </a>
-            </li>
-          </ol>
-        )}
         <div className="mt-4 grid gap-4">
           {item.fields.map((f) =>
             f.type === 'boolean' ? (
@@ -204,15 +187,7 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
                 <Input
                   type={f.secret ? 'password' : f.type === 'email' ? 'email' : 'text'}
                   autoComplete="off"
-                  placeholder={
-                    f.isSet
-                      ? '••••••••  (saved)'
-                      : f.name === 'appPassword'
-                        ? 'abcd efgh ijkl mnop'
-                        : f.name === 'sender'
-                          ? 'hr@yourcompany.com'
-                          : undefined
-                  }
+                  placeholder={f.isSet ? '••••••••  (saved)' : PLACEHOLDER[f.name]}
                   value={String(values[f.name] ?? '')}
                   onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
                 />
@@ -220,7 +195,7 @@ function ConnectDialog({ item, onClose }: { item: Integration; onClose: () => vo
             ),
           )}
         </div>
-        {item.key === 'gmail' && me?.user.email && (
+        {item.key === 'email' && me?.user.email && (
           <p className="mt-4 text-small text-muted-foreground">
             When you press Connect, SAF sends a test email to {me.user.email}.
           </p>

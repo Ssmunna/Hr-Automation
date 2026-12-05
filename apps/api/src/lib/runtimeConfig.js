@@ -26,15 +26,19 @@ export function createRuntimeConfig({ prisma, crypto, env }) {
   };
 
   const build = {
-    async gmail() {
-      const s = await stored('gmail');
+    async email() {
+      const s = await stored('email');
       return {
         enabled: s.isEnabled ?? env.MAIL_TRANSPORT === 'gmail',
-        sender: pick(s, 'sender', env.GMAIL_SENDER),
-        appPassword: pick(s, 'appPassword', undefined),
-        serviceAccountJson: pick(s, 'serviceAccountJson', undefined),
+        host: pick(s, 'host', undefined),
+        port: pick(s, 'port', 465),
+        username: pick(s, 'username', undefined),
+        password: pick(s, 'password', undefined),
+        fromName: pick(s, 'fromName', undefined),
+        // older .env setup: Gmail API with a service account
+        sender: env.GMAIL_SENDER,
         serviceAccountPath: env.GOOGLE_SA_JSON_PATH,
-        redirectTo: pick(s, 'redirectTo', env.MAIL_REDIRECT_TO),
+        redirectTo: env.MAIL_REDIRECT_TO,
       };
     },
     async telegram() {

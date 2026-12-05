@@ -13,31 +13,34 @@ import { createWhatsAppAdapter } from './whatsapp.js';
  */
 export function createChannels(runtimeConfig, logger) {
   const consoleMail = createConsoleMailAdapter(logger);
-  let gmail = { sig: '', adapter: null };
+  let current = { sig: '', adapter: null };
 
   return {
     EMAIL: {
       async send(message) {
-        const cfg = await runtimeConfig.get('gmail');
+        const cfg = await runtimeConfig.get('email');
         if (!cfg.enabled) return consoleMail.send(message);
-        const sig = JSON.stringify([
-          cfg.sender,
-          cfg.appPassword,
-          cfg.serviceAccountJson,
-          cfg.serviceAccountPath,
-        ]);
-        if (gmail.sig !== sig)
-          gmail = {
+        const sig = JSON.stringify(cfg);
+        if (current.sig !== sig)
+          current = {
             sig,
-            adapter: cfg.appPassword
-              ? createSmtpMailAdapter({ user: cfg.sender, appPassword: cfg.appPassword })
-              : createGmailAdapter({
-                  sender: cfg.sender,
-                  serviceAccountPath: cfg.serviceAccountPath,
-                  serviceAccountJson: cfg.serviceAccountJson,
-                }),
+            adapter: withRedirect(
+              cfg.host
+                ? createSmtpMailAdapter({
+                    host: cfg.host,
+                    port: cfg.port,
+                    user: cfg.username,
+                    password: cfg.password,
+                    fromName: cfg.fromName,
+                  })
+                : createGmailAdapter({
+                    sender: cfg.sender,
+                    serviceAccountPath: cfg.serviceAccountPath,
+                  }),
+              cfg.redirectTo,
+            ),
           };
-        return withRedirect(gmail.adapter, cfg.redirectTo).send(message);
+        return current.adapter.send(message);
       },
     },
     TELEGRAM: {

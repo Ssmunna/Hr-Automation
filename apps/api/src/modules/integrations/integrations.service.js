@@ -5,11 +5,14 @@ import { createSmtpMailAdapter } from '../notifications/channels/email.js';
 
 /** What each card asks for. `secret` fields are never sent back; leaving one blank keeps the saved value. */
 export const DEFINITIONS = {
-  gmail: {
-    label: 'Email (Gmail)',
+  email: {
+    label: 'Email',
     fields: [
-      { name: 'sender', label: 'Gmail address', type: 'email', required: true },
-      { name: 'appPassword', label: 'App password', type: 'text', secret: true },
+      { name: 'host', label: 'Mail server', type: 'text', required: true },
+      { name: 'port', label: 'Port', type: 'text', required: true },
+      { name: 'username', label: 'Email address', type: 'email', required: true },
+      { name: 'password', label: 'Password', type: 'text', secret: true },
+      { name: 'fromName', label: 'Sender name (shown to the reader)', type: 'text' },
     ],
   },
   telegram: {
@@ -27,7 +30,7 @@ export const DEFINITIONS = {
 };
 
 const REQUIRED_TO_ENABLE = {
-  gmail: ['sender', 'appPassword'],
+  email: ['host', 'port', 'username', 'password'],
   telegram: ['botToken'],
   whatsapp: ['token', 'phoneId'],
 };
@@ -84,8 +87,8 @@ export function createIntegrationsService({
     const known = new Set(d.fields.map((f) => f.name));
     for (const name of Object.keys(fields))
       if (!known.has(name)) throw new AppError('VALIDATION_FAILED', `Unknown field ${name}`);
-    if (typeof fields.appPassword === 'string')
-      fields.appPassword = fields.appPassword.replace(/\s+/g, '');
+    if (fields.port != null && fields.port !== '' && !/^\d{2,5}$/.test(String(fields.port)))
+      throw new AppError('VALIDATION_FAILED', 'The port is a number, like 465 or 587');
     await prisma.$transaction(async (tx) => {
       const { row, fields: current } = await readRow(key, tx);
       const next = { ...current };
@@ -151,13 +154,16 @@ export function createIntegrationsService({
   }
 
   const checks = {
-    async gmail({ fields }, { to }) {
-      if (!fields.sender || !fields.appPassword)
-        throw new Error('Enter the Gmail address and the app password first');
+    async email({ fields }, { to }) {
+      if (!fields.host || !fields.username || !fields.password)
+        throw new Error('Fill in the mail server, the email address and the password first');
       if (!to) throw new Error('Say which address should receive the test email');
       await createSmtpMailAdapter({
-        user: fields.sender,
-        appPassword: fields.appPassword,
+        host: fields.host,
+        port: fields.port || 465,
+        user: fields.username,
+        password: fields.password,
+        fromName: fields.fromName,
         transporter: mailTransporter,
       }).send({
         to,

@@ -4,14 +4,14 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import { validate } from '../../middleware/validate.js';
 
-const keyParam = z.object({ key: z.enum(['gmail', 'telegram', 'whatsapp']) });
+const keyParam = z.object({ key: z.enum(['email', 'telegram', 'whatsapp']) });
 const saveBody = z.object({
   isEnabled: z.boolean().optional(),
   fields: z.record(z.string(), z.union([z.string().max(20000), z.boolean(), z.null()])).default({}),
 });
 const testBody = z.object({ to: z.email().optional() });
 
-/** `/admin/integrations`: gmail, telegram and whatsapp settings (permission integration.manage). */
+/** `/admin/integrations`: email, telegram and whatsapp settings (permission integration.manage). */
 export function integrationsRouter(service) {
   const router = Router();
   const guard = [requireAuth, requirePermission('integration.manage')];

@@ -76,10 +76,10 @@ describe.skipIf(!hasDb)(
       });
       await ctx.access.invalidateAll();
       [hr, plain] = await Promise.all([sessionCookie(ctx, a.id), sessionCookie(ctx, b.id)]);
-      await ctx.prisma.integrationCredential.deleteMany({ where: { key: 'gmail' } });
+      await ctx.prisma.integrationCredential.deleteMany({ where: { key: 'email' } });
     });
     afterAll(async () => {
-      await ctx.prisma.integrationCredential.deleteMany({ where: { key: 'gmail' } });
+      await ctx.prisma.integrationCredential.deleteMany({ where: { key: 'email' } });
       await ctx.prisma.$disconnect();
     });
 
@@ -92,57 +92,62 @@ describe.skipIf(!hasDb)(
     it('lists the three cards without any secret value', async () => {
       const res = await request(ctx.app).get('/api/v1/admin/integrations').set('Cookie', hr);
       expect(res.status).toBe(200);
-      expect(res.body.data.map((c) => c.key)).toEqual(['gmail', 'telegram', 'whatsapp']);
-      const token = res.body.data[0].fields.find((f) => f.name === 'appPassword');
+      expect(res.body.data.map((c) => c.key)).toEqual(['email', 'telegram', 'whatsapp']);
+      const token = res.body.data[0].fields.find((f) => f.name === 'password');
       expect(token).toMatchObject({ secret: true, isSet: false });
       expect(token).not.toHaveProperty('value');
       expect(res.body.data[0].isConfigured).toBe(false);
     });
 
     it('refuses to turn a channel on while required fields are missing', async () => {
-      const res = await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
+      const res = await put(ctx.app, '/api/v1/admin/integrations/email', hr).send({
         isEnabled: true,
       });
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toMatch(/sender, appPassword/);
+      expect(res.body.error.message).toMatch(/host, port, username, password/);
     });
 
     it('saves encrypted, keeps a blank secret, and the audit log holds names only', async () => {
-      const pw = `abcd efgh ijkl ${run}`; // Google shows the code with spaces
-      const saved = await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
+      const pw = `p@ss word ${run}`;
+      const saved = await put(ctx.app, '/api/v1/admin/integrations/email', hr).send({
         isEnabled: true,
-        fields: { sender: 'hr@example.test', appPassword: pw },
+        fields: {
+          host: 'smtp.example.test',
+          port: '465',
+          username: 'hr@example.test',
+          password: pw,
+        },
       });
       expect(saved.status).toBe(200);
       expect(JSON.stringify(saved.body)).not.toContain(run);
-      expect(saved.body.data.fields.find((f) => f.name === 'appPassword').isSet).toBe(true);
+      expect(saved.body.data.fields.find((f) => f.name === 'password').isSet).toBe(true);
       const row = await ctx.prisma.integrationCredential.findUniqueOrThrow({
-        where: { key: 'gmail' },
+        where: { key: 'email' },
       });
       expect(Buffer.from(row.configEnc).toString()).not.toContain(run);
       expect(row.isEnabled).toBe(true);
 
-      await put(ctx.app, '/api/v1/admin/integrations/gmail', hr).send({
-        fields: { appPassword: '', sender: 'jobs@example.test' },
+      await put(ctx.app, '/api/v1/admin/integrations/email', hr).send({
+        fields: { password: '', username: 'jobs@example.test' },
       });
       const cfg = createRuntimeConfig({ ...ctx, env });
-      expect(await cfg.get('gmail')).toMatchObject({
-        appPassword: pw.replace(/ /g, ''),
-        sender: 'jobs@example.test',
+      expect(await cfg.get('email')).toMatchObject({
+        password: pw,
+        username: 'jobs@example.test',
         enabled: true,
       });
 
       const log = await ctx.prisma.auditLog.findFirst({
-        where: { action: 'integration.update', entityId: 'gmail' },
+        where: { action: 'integration.update', entityId: 'email' },
         orderBy: { id: 'desc' },
       });
       expect(JSON.stringify(log, (_, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain(
         run,
       );
-      expect(log.after.changedFields).toContain('sender');
+      expect(log.after.changedFields).toContain('username');
     });
 
-    it('test connection (Gmail) sends a test email and explains a wrong password in plain words', async () => {
+    it('test connection (Email) sends a test email and explains a wrong password in plain words', async () => {
       const sentMail = [];
       let fail = false;
       const transporter = {
@@ -154,16 +159,23 @@ describe.skipIf(!hasDb)(
         },
       };
       const { svc } = fakeService(
-        { gmail: { sender: 'hr@example.test', appPassword: 'abcdefghijklmnop' } },
+        {
+          email: {
+            host: 'smtp.example.test',
+            port: '465',
+            username: 'hr@example.test',
+            password: 'secret-pw',
+          },
+        },
         undefined,
         transporter,
       );
-      expect(await svc.test({}, 'gmail', { to: 'me@example.test' })).toMatchObject({ ok: true });
+      expect(await svc.test({}, 'email', { to: 'me@example.test' })).toMatchObject({ ok: true });
       expect(sentMail[0]).toMatchObject({ from: 'hr@example.test', to: 'me@example.test' });
       fail = true;
-      const bad = await svc.test({}, 'gmail', { to: 'me@example.test' });
+      const bad = await svc.test({}, 'email', { to: 'me@example.test' });
       expect(bad.ok).toBe(false);
-      expect(bad.message).toMatch(/Gmail address or the app password/);
+      expect(bad.message).toMatch(/email address or the password/);
     });
 
     it('test connection (WhatsApp) calls the provider with the saved token and remembers the result', async () => {

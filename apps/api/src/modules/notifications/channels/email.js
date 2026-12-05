@@ -71,28 +71,32 @@ export function withRedirect(adapter, redirectTo) {
 export { PermanentError };
 
 /**
- * Gmail with an "app password" (the easy setup: the Gmail address and a 16-letter code from the Google account).
- * `transporter` is injectable for tests.
+ * Any mail server over SMTP: host, port, the mailbox and its password. Port 465 is a secure connection
+ * from the start; other ports (587) upgrade it. `transporter` is injectable for tests.
  */
-export function createSmtpMailAdapter({ user, appPassword, transporter }) {
-  const pass = String(appPassword ?? '').replace(/\s+/g, '');
+export function createSmtpMailAdapter({ host, port, user, password, fromName, transporter }) {
   const mail =
     transporter ??
     nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: { user, pass },
+      host,
+      port: Number(port),
+      secure: Number(port) === 465,
+      auth: { user, pass: password },
     });
+  const from = fromName ? { name: fromName, address: user } : user;
   return {
     async send({ to, subject, html, text, attachments = [] }) {
       try {
-        const info = await mail.sendMail({ from: user, to, subject, html, text, attachments });
+        const info = await mail.sendMail({ from, to, subject, html, text, attachments });
         return { providerMessageId: info.messageId };
       } catch (err) {
         if (err.code === 'EAUTH' || err.responseCode === 535)
           throw new PermanentError(
-            'Google did not accept the Gmail address or the app password. Check both and try again.',
+            'The mail server did not accept the email address or the password. Check both and try again.',
+          );
+        if (err.code === 'ENOTFOUND' || err.code === 'ECONNREFUSED')
+          throw new RetryableError(
+            `Cannot reach the mail server "${host}:${port}". Check the server name and port.`,
           );
         if (typeof err.responseCode === 'number' && err.responseCode < 500)
           throw new RetryableError(err.message); // 4xx: try again later

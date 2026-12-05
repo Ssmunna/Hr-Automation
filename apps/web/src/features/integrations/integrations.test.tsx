@@ -12,28 +12,45 @@ const cards = (whatsappSet = false) => ({
   body: {
     data: [
       {
-        key: 'gmail',
-        label: 'Email (Gmail)',
+        key: 'email',
+        label: 'Email',
         isEnabled: false,
         isConfigured: false,
         lastCheckAt: null,
         lastCheckOk: null,
         fields: [
           {
-            name: 'sender',
-            label: 'Gmail address',
+            name: 'host',
+            label: 'Mail server',
+            type: 'text',
+            secret: false,
+            required: true,
+            value: null,
+          },
+          { name: 'port', label: 'Port', type: 'text', secret: false, required: true, value: null },
+          {
+            name: 'username',
+            label: 'Email address',
             type: 'email',
             secret: false,
             required: true,
             value: null,
           },
           {
-            name: 'appPassword',
-            label: 'App password',
+            name: 'password',
+            label: 'Password',
             type: 'text',
             secret: true,
-            required: false,
+            required: true,
             isSet: false,
+          },
+          {
+            name: 'fromName',
+            label: 'Sender name (shown to the reader)',
+            type: 'text',
+            secret: false,
+            required: false,
+            value: null,
           },
         ],
       },
@@ -91,7 +108,7 @@ describe('integrations screen', () => {
     renderApp('/app/admin/integrations');
     expect(await screen.findByRole('button', { name: 'Telegram' })).toBeInTheDocument();
     expect(
-      within(screen.getByRole('button', { name: 'Email (Gmail)' })).getByText('Not connected'),
+      within(screen.getByRole('button', { name: 'Email' })).getByText('Not connected'),
     ).toBeInTheDocument();
     const wa = screen.getByRole('button', { name: 'WhatsApp' });
     expect(within(wa).getByText('Connected')).toBeInTheDocument();
@@ -106,34 +123,39 @@ describe('integrations screen', () => {
     const calls = mockApi({
       ...base,
       'GET /admin/integrations': cards(),
-      'PUT /admin/integrations/gmail': (c: { body?: unknown }) => {
+      'PUT /admin/integrations/email': (c: { body?: unknown }) => {
         order.push(`PUT enabled=${(c.body as { isEnabled?: boolean })?.isEnabled}`);
         return { body: { data: {} } };
       },
-      'POST /admin/integrations/gmail/test': () => {
+      'POST /admin/integrations/email/test': () => {
         order.push('TEST');
         return { body: { data: { ok: true, message: 'Test email sent' } } };
       },
     });
     const user = userEvent.setup();
     renderApp('/app/admin/integrations');
-    await user.click(await screen.findByRole('button', { name: 'Email (Gmail)' }));
+    await user.click(await screen.findByRole('button', { name: 'Email' }));
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('link', { name: 'Open the Google App passwords page' }),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Port')).toHaveValue('465');
     expect(
       within(dialog).getByText(/sends a test email to admin@example.test/),
     ).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Gmail address'), 'hr@company.test');
-    await user.type(within(dialog).getByLabelText('App password'), 'abcd efgh ijkl mnop');
+    await user.type(within(dialog).getByLabelText('Mail server'), 'smtp.hostinger.com');
+    await user.type(within(dialog).getByLabelText('Email address'), 'hr@company.test');
+    await user.type(within(dialog).getByLabelText('Password'), 'p@ss word');
     await user.click(within(dialog).getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(order).toEqual(['PUT enabled=false', 'TEST', 'PUT enabled=true']);
     const first = calls.find((c) => c.method === 'PUT');
     expect(first?.body).toEqual({
       isEnabled: false,
-      fields: { sender: 'hr@company.test', appPassword: 'abcd efgh ijkl mnop' },
+      fields: {
+        host: 'smtp.hostinger.com',
+        port: '465',
+        username: 'hr@company.test',
+        password: 'p@ss word',
+        fromName: '',
+      },
     });
     const test = calls.find((c) => c.method === 'POST');
     expect(test?.body).toEqual({ to: 'admin@example.test' });
@@ -143,22 +165,22 @@ describe('integrations screen', () => {
     const calls = mockApi({
       ...base,
       'GET /admin/integrations': cards(),
-      'PUT /admin/integrations/gmail': { body: { data: {} } },
-      'POST /admin/integrations/gmail/test': {
+      'PUT /admin/integrations/email': { body: { data: {} } },
+      'POST /admin/integrations/email/test': {
         body: {
           data: {
             ok: false,
-            message: 'Google did not accept the Gmail address or the app password.',
+            message: 'The mail server did not accept the email address or the password.',
           },
         },
       },
     });
     const user = userEvent.setup();
     renderApp('/app/admin/integrations');
-    await user.click(await screen.findByRole('button', { name: 'Email (Gmail)' }));
+    await user.click(await screen.findByRole('button', { name: 'Email' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Connect' }));
-    expect(await within(dialog).findByText(/did not accept the Gmail address/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/did not accept the email address/)).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
