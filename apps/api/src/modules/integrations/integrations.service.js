@@ -63,6 +63,7 @@ export function createIntegrationsService({ prisma, crypto, runtimeConfig, env, 
     key,
     label: DEFINITIONS[key].label,
     isEnabled: row?.isEnabled ?? false,
+    isConfigured: REQUIRED_TO_ENABLE[key].every((n) => Boolean(fields[n])),
     lastCheckAt: row?.lastCheckAt ?? null,
     lastCheckOk: row?.lastCheckOk ?? null,
     fields: DEFINITIONS[key].fields.map((f) => ({

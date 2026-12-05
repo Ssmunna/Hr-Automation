@@ -81,6 +81,7 @@ describe.skipIf(!hasDb)(
       const token = res.body.data[0].fields.find((f) => f.name === 'serviceAccountJson');
       expect(token).toMatchObject({ secret: true, isSet: false });
       expect(token).not.toHaveProperty('value');
+      expect(res.body.data[0].isConfigured).toBe(false);
     });
 
     it('refuses to turn a channel on while required fields are missing', async () => {
