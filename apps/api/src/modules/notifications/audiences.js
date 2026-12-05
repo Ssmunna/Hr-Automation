@@ -13,16 +13,18 @@ const fromUser = (u, links = []) => ({
 });
 
 export function createAudienceResolver({ prisma }) {
-  const usersWhere = (where) =>
+  const usersWhere = (where, statuses = ['ACTIVE']) =>
     prisma.user
-      .findMany({ where: { status: 'ACTIVE', ...where }, include: { channelLinks: true } })
+      .findMany({ where: { status: { in: statuses }, ...where }, include: { channelLinks: true } })
       .then((rows) => rows.map((u) => fromUser(u, u.channelLinks)));
-  const byIds = (ids = []) => (ids.length ? usersWhere({ id: { in: ids } }) : []);
+  const byIds = (ids = [], statuses) =>
+    ids.length ? usersWhere({ id: { in: ids } }, statuses) : [];
   const byGlobalRole = (key) =>
     usersWhere({ roles: { some: { role: { key }, departmentId: null } } });
 
   const resolvers = {
-    USER: (p) => byIds([p.userId ?? p.delegateId].filter(Boolean)),
+    // The person named in the event, also while still INVITED: the invite email goes to someone who cannot log in yet.
+    USER: (p) => byIds([p.userId ?? p.delegateId].filter(Boolean), ['ACTIVE', 'INVITED']),
     HR: () => byGlobalRole('HR'),
     CEO: () => byGlobalRole('CEO'),
     ADMIN: () => byGlobalRole('ADMIN'),

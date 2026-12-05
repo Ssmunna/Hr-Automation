@@ -640,4 +640,23 @@ describe.skipIf(!hasDb)('notification engine (NT-01 … NT-10)', () => {
     await service.send(again.id);
     expect(sent.EMAIL).toHaveLength(2);
   });
+
+  it('an invited person (cannot log in yet) still receives the invite email with the set-password link', async () => {
+    const invited = await createUser(prisma, `nt-invited-${run}@example.test`, {
+      status: 'INVITED',
+    });
+    const ob = await outbox(
+      'auth.invited',
+      { userId: invited.id, token: 'tok-123' },
+      invited.id,
+      'User',
+    );
+    expect(await service.dispatch(ob.id)).toEqual({ created: 1 });
+    const [n] = await rows(invited.id);
+    expect(n).toMatchObject({ channel: 'EMAIL', toAddress: invited.email, status: 'PENDING' });
+    await service.send(n.id);
+    const mail = sent.EMAIL.at(-1);
+    expect(mail.to).toBe(invited.email);
+    expect(`${mail.html}${mail.text}`).toContain('https://saf.test/set-password/tok-123');
+  });
 });
