@@ -659,4 +659,19 @@ describe.skipIf(!hasDb)('notification engine (NT-01 … NT-10)', () => {
     expect(mail.to).toBe(invited.email);
     expect(`${mail.html}${mail.text}`).toContain('https://saf.test/set-password/tok-123');
   });
+
+  it('resending an invite sends a second email: each new link is its own message', async () => {
+    const invited = await createUser(prisma, `nt-resend-${run}@example.test`, {
+      status: 'INVITED',
+    });
+    await prisma.$transaction((tx) => ctx.auth.issueInvite(tx, invited));
+    await prisma.$transaction((tx) => ctx.auth.issueInvite(tx, invited));
+    const events = await prisma.outboxEvent.findMany({
+      where: { eventKey: 'auth.invited', entityId: invited.id },
+      orderBy: { id: 'asc' },
+    });
+    expect(events).toHaveLength(2);
+    for (const ob of events) expect(await service.dispatch(ob.id)).toEqual({ created: 1 });
+    expect(await rows(invited.id)).toHaveLength(2);
+  });
 });

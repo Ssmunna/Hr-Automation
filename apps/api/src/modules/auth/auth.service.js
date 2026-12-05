@@ -70,7 +70,8 @@ export function createAuthService({ prisma, redis, access }) {
         tx,
         'auth.invited',
         { entityType: 'User', entityId: user.id },
-        { userId: user.id, token: raw },
+        // discriminator: every new link is its own message (a resend must not be collapsed into the first)
+        { userId: user.id, token: raw, discriminator: sha256(raw).slice(0, 16) },
       );
       return raw;
     },
@@ -185,7 +186,7 @@ export function createAuthService({ prisma, redis, access }) {
           tx,
           'auth.password_reset_requested',
           { entityType: 'User', entityId: user.id },
-          { userId: user.id, token: raw },
+          { userId: user.id, token: raw, discriminator: sha256(raw).slice(0, 16) },
         );
         await audit(tx, ctx, {
           action: 'auth.password_reset_requested',
