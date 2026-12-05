@@ -73,13 +73,14 @@ export function ApplyPage() {
   const f = form.data!;
 
   return (
-    <div className="mx-auto max-w-xl pb-8">
+    <div className="mx-auto max-w-2xl pb-8">
       <h1 className="text-title font-semibold">Apply for {f.circular.title}</h1>
       <p className="mt-1 mb-5 text-body text-muted-foreground">
         It takes about 5 minutes. Fields marked * are required.
       </p>
       <DynamicForm
         cards
+        steps
         errorSummary
         snapshot={f.snapshot}
         submitLabel="Send my application"

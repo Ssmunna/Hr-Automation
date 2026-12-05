@@ -53,7 +53,7 @@ const form = {
 const base = { 'GET /public/company': { body: { data: company } } };
 
 describe('apply page', () => {
-  it('shows one card per section, marks required fields with *, and a summary of problems after a failed send', async () => {
+  it('walks through one step per section, marks required fields with *, and holds you on a step with problems', async () => {
     const calls = mockApi({
       ...base,
       'GET /public/jobs/be/application-form': { body: { data: form } },
@@ -63,15 +63,38 @@ describe('apply page', () => {
     expect(
       await screen.findByRole('heading', { name: 'Apply for Backend Engineer' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Personal information' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Your CV' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Full name *')).toBeInTheDocument();
+    // the progress shows both steps; only the first is open
+    const progress = screen.getByRole('navigation', { name: 'Progress' });
+    expect(within(progress).getAllByText('Personal information').length).toBeGreaterThan(0);
+    expect(within(progress).getAllByText('Your CV').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Personal information' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Your CV' })).not.toBeInTheDocument(); // hidden step
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send my application' })).not.toBeInTheDocument();
+
+    // Next with problems stays on the step and shows them
     await user.type(screen.getByLabelText('Email *'), 'tanvir@gmail');
     await user.type(screen.getByLabelText('NID number *'), '123');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Enter 10, 13 or 17 digits')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Personal information' })).toBeVisible();
+
+    // fixing them lets you on; Back returns without losing what was typed
+    await user.type(screen.getByLabelText('Full name *'), 'Tanvir');
+    await user.clear(screen.getByLabelText('Email *'));
+    await user.type(screen.getByLabelText('Email *'), 'tanvir@example.com');
+    await user.clear(screen.getByLabelText('NID number *'));
+    await user.type(screen.getByLabelText('NID number *'), '1990123456789');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('heading', { name: 'Your CV' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Send my application' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Full name *')).toHaveValue('Tanvir');
+
+    // sending from the last step with the CV missing says so and sends nothing
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Send my application' }));
     const summary = await screen.findByRole('alert');
-    expect(within(summary).getByText(/Please fix \d+ things before you send/)).toBeInTheDocument();
-    expect(within(summary).getByText(/Enter 10, 13 or 17 digits/)).toBeInTheDocument();
     expect(within(summary).getByText('Upload your CV.')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
@@ -108,6 +131,7 @@ describe('apply page', () => {
     await user.type(await screen.findByLabelText('Full name *'), 'Rafi Ahmed');
     await user.type(screen.getByLabelText('Email *'), 'rafi@example.com');
     await user.type(screen.getByLabelText('NID number *'), '1990123456789');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.upload(
       screen.getByLabelText('CV *'),
       new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }),
@@ -171,6 +195,7 @@ describe('apply page', () => {
     await user.type(await screen.findByLabelText('Full name *'), 'Rafi Ahmed');
     await user.type(screen.getByLabelText('Email *'), 'rafi@example.com');
     await user.type(screen.getByLabelText('NID number *'), '1990123456789');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.upload(
       screen.getByLabelText('CV *'),
       new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }),

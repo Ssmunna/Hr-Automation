@@ -69,7 +69,9 @@ test('E2E-11 HR adds a form field and rewrites the rejection email; old records 
   });
   const apply = await mobile.newPage();
   await apply.goto(`/apply/${circular.slug}`);
-  await expect(apply.getByLabel(new RegExp(FIELD))).toBeVisible();
+  // the form opens one step at a time and the later steps are not shown until the earlier ones are filled in,
+  // so the new question is on the page but not on screen yet
+  await expect(apply.getByLabel(new RegExp(FIELD))).toBeAttached();
   await mobile.close();
   const after = { name: 'New Form Person', email: `newform.${RUN}@example.test` };
   await applyViaApi(circular.slug, after, {

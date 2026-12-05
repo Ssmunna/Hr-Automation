@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
@@ -284,6 +285,67 @@ function Control({
   }
 }
 
+/** Numbered progress: a row of steps on wide screens, "Step 2 of 5" with a bar on phones. */
+function Stepper({ titles, current }: { titles: string[]; current: number }) {
+  if (titles.length < 2) return null;
+  return (
+    <nav aria-label="Progress" className="mb-5">
+      <p className="text-small font-medium text-muted-foreground sm:hidden">
+        Step {current + 1} of {titles.length} ·{' '}
+        <span className="text-foreground">{titles[current]}</span>
+      </p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted sm:hidden" aria-hidden>
+        <div
+          className="h-full rounded-full bg-primary transition-all duration-500"
+          style={{ width: `${((current + 1) / titles.length) * 100}%` }}
+        />
+      </div>
+      <ol className="hidden sm:flex">
+        {titles.map((t, i) => {
+          const done = i < current;
+          const active = i === current;
+          return (
+            <li
+              key={t + i}
+              className="relative flex flex-1 flex-col items-center gap-2 px-1 text-center"
+              aria-current={active ? 'step' : undefined}
+            >
+              {i < titles.length - 1 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute left-1/2 top-[17px] h-0.5 w-full rounded-full transition-colors duration-500',
+                    done ? 'bg-primary' : 'bg-border',
+                  )}
+                />
+              )}
+              <span
+                className={cn(
+                  'relative z-10 grid size-9 place-items-center rounded-full border-2 text-small font-semibold transition-colors',
+                  done && 'border-primary bg-primary text-primary-foreground',
+                  active &&
+                    'border-primary bg-primary text-primary-foreground ring-4 ring-primary/15',
+                  !done && !active && 'border-border bg-background text-muted-foreground',
+                )}
+              >
+                {done ? <Check className="size-4" aria-label="Done" /> : i + 1}
+              </span>
+              <span
+                className={cn(
+                  'text-small leading-tight',
+                  active ? 'font-semibold' : 'text-muted-foreground',
+                )}
+              >
+                {t}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 /**
  * Renders any published form snapshot. Validation is the shared compiler (the API re-checks), `showIf` fields appear
  * and disappear live, and server `VALIDATION_FAILED` details are mapped back onto the fields.
@@ -298,6 +360,7 @@ export function DynamicForm({
   cards,
   errorSummary,
   hideSubmit,
+  steps,
 }: {
   snapshot: FormSnapshot;
   defaultValues?: Answers;
@@ -310,6 +373,8 @@ export function DynamicForm({
   /** After a failed submit, list every problem at the top ("Please fix 3 things before you send"). */
   errorSummary?: boolean;
   hideSubmit?: boolean;
+  /** One step per section, with a progress bar and Back / Next (the candidate apply page). Needs `cards`. */
+  steps?: boolean;
 }) {
   const schema = useMemo(() => compileForm(snapshot), [snapshot]);
   const form = useForm<FieldValues>({
@@ -318,6 +383,9 @@ export function DynamicForm({
     shouldUnregister: true,
   });
   const values = form.watch();
+  const [step, setStep] = useState(0);
+  const [attempted, setAttempted] = useState(false); // sending was tried from the last step
+  const top = useRef<HTMLDivElement>(null);
 
   const submit = form.handleSubmit(async (data) => {
     try {
@@ -326,6 +394,7 @@ export function DynamicForm({
       if (e instanceof ApiError && e.code === 'VALIDATION_FAILED' && e.body.details?.length) {
         for (const [path, message] of Object.entries(e.fieldErrors()))
           form.setError(path, { message });
+        goToFirstError();
       } else {
         form.setError('root', {
           message: e instanceof ApiError ? e.message : 'Something went wrong. Try again.',
@@ -335,7 +404,7 @@ export function DynamicForm({
   });
 
   const problems =
-    errorSummary && form.formState.isSubmitted
+    errorSummary && (form.formState.isSubmitted || attempted)
       ? snapshot.fields
           .filter((f) => f.type !== 'SECTION' && form.formState.errors[f.key]?.message)
           .map((f) => ({
@@ -344,12 +413,24 @@ export function DynamicForm({
           }))
       : [];
 
-  type Block = { key: string; title?: string; text?: string; nodes: React.ReactNode[] };
-  const blocks: Block[] = [{ key: 'start', nodes: [] }];
+  type Block = {
+    key: string;
+    title?: string;
+    text?: string;
+    nodes: React.ReactNode[];
+    keys: string[];
+  };
+  const blocks: Block[] = [{ key: 'start', nodes: [], keys: [] }];
   for (const field of snapshot.fields) {
     if (!isVisible(field.config.showIf, values)) continue;
     if (field.type === 'SECTION') {
-      blocks.push({ key: field.key, title: field.label, text: field.config.text, nodes: [] });
+      blocks.push({
+        key: field.key,
+        title: field.label,
+        text: field.config.text,
+        nodes: [],
+        keys: [],
+      });
       continue;
     }
     const rawError = form.formState.errors[field.key]?.message as string | undefined;
@@ -364,6 +445,7 @@ export function DynamicForm({
           ? { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) }
           : { setValueAs: (v) => (v === '' ? undefined : v) },
       );
+    blocks.at(-1)!.keys.push(field.key);
     blocks.at(-1)!.nodes.push(
       <Field
         key={field.key}
@@ -389,6 +471,125 @@ export function DynamicForm({
           )}
         />
       </Field>,
+    );
+  }
+
+  // ---- steps: one per section that has something to show --------------------------------------------------
+  const stepBlocks = steps ? blocks.filter((b) => b.nodes.length) : [];
+  const last = Math.max(stepBlocks.length - 1, 0);
+  const current = Math.min(step, last);
+  const scrollTop = () => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const next = async () => {
+    if (!(await form.trigger(stepBlocks[current].keys))) return;
+    setStep(current + 1);
+    scrollTop();
+  };
+  function goToFirstError(errors: Record<string, unknown> = form.formState.errors) {
+    const at = stepBlocks.findIndex((b) => b.keys.some((k) => errors[k]));
+    if (at >= 0) {
+      setStep(at);
+      scrollTop();
+    }
+  }
+  const onFormSubmit = (e: React.FormEvent) => {
+    if (steps && current < last) {
+      e.preventDefault();
+      void next(); // Enter in a field moves on; it never sends half an application
+      return;
+    }
+    setAttempted(true);
+    return form.handleSubmit(
+      async (data) => {
+        try {
+          await onSubmit(data);
+        } catch (err) {
+          if (
+            err instanceof ApiError &&
+            err.code === 'VALIDATION_FAILED' &&
+            err.body.details?.length
+          ) {
+            const fieldErrors = err.fieldErrors();
+            for (const [path, message] of Object.entries(fieldErrors))
+              form.setError(path, { message });
+            goToFirstError(fieldErrors);
+          } else {
+            form.setError('root', {
+              message: err instanceof ApiError ? err.message : 'Something went wrong. Try again.',
+            });
+          }
+        }
+      },
+      (errors) => goToFirstError(errors),
+    )(e);
+  };
+
+  if (steps) {
+    return (
+      <form onSubmit={onFormSubmit} noValidate>
+        <div ref={top} className="scroll-mt-4" />
+        <Stepper titles={stepBlocks.map((b) => b.title ?? 'Details')} current={current} />
+        {problems.length > 0 && (
+          <Banner
+            kind="red"
+            className="mb-4"
+            title={`Please fix ${problems.length} thing${problems.length === 1 ? '' : 's'} before you send`}
+          >
+            <ul className="mt-1 list-disc pl-5">
+              {problems.map((p) => (
+                <li key={p.key}>{p.text}</li>
+              ))}
+            </ul>
+          </Banner>
+        )}
+        {stepBlocks.map((b, i) => (
+          <section
+            key={b.key}
+            hidden={i !== current}
+            data-step={b.key}
+            className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-3 sm:p-8"
+          >
+            {b.title && (
+              <header>
+                <h2 className="text-h2 font-semibold">{b.title}</h2>
+                {b.text && <p className="mt-1 text-body text-muted-foreground">{b.text}</p>}
+              </header>
+            )}
+            {b.nodes}
+          </section>
+        ))}
+        {form.formState.errors.root && (
+          <Banner kind="red" className="mt-4">
+            {form.formState.errors.root.message}
+          </Banner>
+        )}
+        <div className="mt-5 flex items-center justify-between gap-3">
+          {current > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setStep(current - 1);
+                scrollTop();
+              }}
+            >
+              Back
+            </Button>
+          ) : (
+            <span />
+          )}
+          {current < last ? (
+            <Button type="button" onClick={() => void next()}>
+              Next
+            </Button>
+          ) : (
+            !hideSubmit && (
+              <Button type="submit" disabled={disabled || form.formState.isSubmitting}>
+                {submitLabel}
+              </Button>
+            )
+          )}
+        </div>
+      </form>
     );
   }
 

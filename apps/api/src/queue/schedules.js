@@ -6,7 +6,17 @@ const TZ = 'Asia/Dhaka';
 export async function upsertSchedules({ queues, prisma }) {
   const digest = await getSetting(prisma, 'reminders.digest_time');
   const [h, m] = digest.split(':').map(Number);
-  const q = (name) => queues.raw.get(name);
+  // "job ID already exists" means this schedule's next run is already queued (a second registration at the
+  // same moment): nothing is missing, so it is not an error. Anything else still is.
+  const q = (name) => ({
+    upsertJobScheduler: async (...args) => {
+      try {
+        await queues.raw.get(name).upsertJobScheduler(...args);
+      } catch (err) {
+        if (!/job ID already exists/i.test(err.message)) throw err;
+      }
+    },
+  });
 
   await q('outbox').upsertJobScheduler('outbox-relay', { every: 2000 }, { name: 'relay' });
   await q('scheduled-actions').upsertJobScheduler(
