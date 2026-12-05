@@ -23,6 +23,7 @@ export function ConfirmDialog({
   danger,
   requireReason,
   requireText,
+  children,
   onConfirm,
 }: {
   open: boolean;
@@ -34,6 +35,8 @@ export function ConfirmDialog({
   danger?: boolean;
   requireReason?: boolean;
   requireText?: string;
+  /** Extra content under the description (a warning, a list). */
+  children?: React.ReactNode;
   onConfirm: (reason: string) => Promise<unknown> | unknown;
 }) {
   const [reason, setReason] = useState('');
@@ -56,6 +59,7 @@ export function ConfirmDialog({
       <DialogContent>
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}
+        {children}
         {requireReason && (
           <div className="mt-4 flex flex-col gap-1.5">
             <label htmlFor="confirm-reason" className="text-small font-medium">

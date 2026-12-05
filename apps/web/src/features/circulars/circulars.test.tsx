@@ -215,6 +215,58 @@ describe('circular detail', () => {
     await vi.waitFor(() => expect(seen).toHaveLength(1));
     expect(seen[0]!['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
   });
+  it('approving warns when nobody is assigned, and the page points to Assignments', async () => {
+    const none = {
+      circular: { id: 'c1', title: 'T', isTechRole: false },
+      canAssign: true,
+      assignments: [],
+      eligible: {},
+    };
+    const user = userEvent.setup();
+    mockApi({
+      ...asHr,
+      'GET /circulars/c1': {
+        body: { data: { ...detail(), allowedActions: ['edit', 'approve', 'return', 'assign'] } },
+      },
+      'GET /circulars/c1/assignments': { body: { data: none } },
+    });
+    renderApp('/app/circulars/c1');
+    expect(await screen.findByText('Assign people to this circular')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Nobody is assigned yet')).toBeInTheDocument();
+    expect(within(dialog).getByText(/No CV sorter/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/No interviewer/)).toBeInTheDocument();
+  });
+
+  it('no warning when a CV sorter and an interviewer are assigned', async () => {
+    const person = (role: string, id: string) => ({
+      id,
+      role,
+      user: { id, name: id, email: `${id}@x.test` },
+      createdAt: '2026-12-05T04:00:00.000Z',
+    });
+    const user = userEvent.setup();
+    mockApi({
+      ...asHr,
+      'GET /circulars/c1': { body: { data: detail() } },
+      'GET /circulars/c1/assignments': {
+        body: {
+          data: {
+            circular: { id: 'c1', title: 'T', isTechRole: false },
+            canAssign: true,
+            assignments: [person('CV_SORTER', 's1'), person('INTERVIEWER', 'i1')],
+            eligible: {},
+          },
+        },
+      },
+    });
+    renderApp('/app/circulars/c1');
+    await user.click(await screen.findByRole('button', { name: 'Approve and publish' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText('Nobody is assigned yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assign people to this circular')).not.toBeInTheDocument();
+  });
 });
 
 describe('new circular', () => {

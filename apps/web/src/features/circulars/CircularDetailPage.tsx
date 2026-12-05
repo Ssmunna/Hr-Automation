@@ -30,7 +30,7 @@ import { statusInfo } from '@/lib/status';
 import { qk } from '@/lib/queryKeys';
 import { useAction } from '@/features/admin/hooks';
 import { AssignmentsPanel } from './AssignmentsPanel';
-import { EMPLOYMENT, WORK_MODE, useCircular, type CircularDetail } from './hooks';
+import { EMPLOYMENT, WORK_MODE, useAssignments, useCircular, type CircularDetail } from './hooks';
 
 const items = (c: CircularDetail): SubmissionItem[] =>
   (c.snapshot?.fields ?? [])
@@ -128,6 +128,13 @@ function DetailContent() {
   const [dialog, setDialog] = useState<
     null | 'submit' | 'delete' | 'approve' | 'return' | 'close' | 'reopen'
   >(null);
+  const assignments = useAssignments(id);
+  const noSorter =
+    assignments.data !== undefined &&
+    !assignments.data.assignments.some((a) => a.role === 'CV_SORTER');
+  const noInterviewer =
+    assignments.data !== undefined &&
+    !assignments.data.assignments.some((a) => a.role === 'INTERVIEWER');
   const invalidate = [qk.circulars.one(id), ['circulars', 'list']];
   const call = (path: string, body?: unknown, idempotencyKey?: string) =>
     api(`/circulars/${id}/${path}`, { method: 'POST', body: body ?? {}, idempotencyKey });
@@ -214,6 +221,24 @@ function DetailContent() {
           {c.returnComment}
         </Banner>
       )}
+      {['PENDING_APPROVAL', 'PUBLISHED'].includes(c.status) &&
+        can('assign') &&
+        (noSorter || noInterviewer) && (
+          <Banner kind="amber" title="Assign people to this circular" className="mb-4">
+            {noSorter && <span className="block">No CV sorter yet: nobody can read the CVs.</span>}
+            {noInterviewer && (
+              <span className="block">No interviewer yet: a shortlist cannot be approved.</span>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => setTab('assignments')}
+            >
+              Open Assignments
+            </Button>
+          </Banner>
+        )}
       {c.status === 'PENDING_APPROVAL' && (
         <Banner
           kind="teal"
@@ -350,7 +375,19 @@ function DetailContent() {
         description="The job page goes live now and candidates can apply until the deadline."
         confirmLabel="Approve and publish"
         onConfirm={() => approve.mutateAsync(undefined)}
-      />
+      >
+        {(noSorter || noInterviewer) && (
+          <Banner kind="amber" className="mt-4" title="Nobody is assigned yet">
+            {noSorter && <span className="block">No CV sorter: nobody can read the CVs.</span>}
+            {noInterviewer && (
+              <span className="block">No interviewer: a shortlist cannot be approved.</span>
+            )}
+            <span className="mt-1 block">
+              You can publish now and add people in the Assignments tab afterwards.
+            </span>
+          </Banner>
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         open={dialog === 'return'}
         onOpenChange={(o) => !o && setDialog(null)}

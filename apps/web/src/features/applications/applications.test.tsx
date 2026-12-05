@@ -156,6 +156,23 @@ describe('applications dashboard', () => {
     );
   });
 
+  it('a CV sorter with no circular assigned is told why the list is empty, not just shown nothing', async () => {
+    mockApi({
+      ...asHr,
+      'GET /auth/me': { body: meBody({ permissions: ['application.sort'] }) },
+      'GET /applications': list([], {}),
+    });
+    renderApp('/app/applications');
+    expect(await screen.findByText('No applications to show yet')).toBeInTheDocument();
+    expect(screen.getByText(/ask HR to add you as a CV sorter/)).toBeInTheDocument();
+  });
+
+  it('HR with no applications still sees the ordinary empty message', async () => {
+    mockApi({ ...asHr, 'GET /applications': list([], {}) });
+    renderApp('/app/applications');
+    expect(await screen.findByText('No applications match')).toBeInTheDocument();
+  });
+
   it('Export CSV is offered to HR/CEO only (a supervisor with a department grant has no export)', async () => {
     mockApi({
       ...asHr,

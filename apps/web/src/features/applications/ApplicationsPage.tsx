@@ -302,6 +302,8 @@ function ApplicationsContent() {
   const applyView = (v: SavedView) =>
     setParams(new URLSearchParams(v.filters as Record<string, string>), { replace: true });
   const canExport = can(me ?? undefined, 'application.view');
+  const seesEverything = canExport;
+  const noFilters = ![...params.keys()].some((k) => !['page', 'pageSize', 'sort'].includes(k));
   const canHold = canAnywhere(me ?? undefined, 'application.hold');
 
   return (
@@ -491,10 +493,18 @@ function ApplicationsContent() {
             meta={list.data?.meta}
             onPage={(page) => patch({ page: String(page) }, false)}
             onRowClick={(r) => navigate(`/app/applications/${r.id}`)}
-            empty={{
-              title: 'No applications match',
-              text: 'Try clearing a filter or choosing another circular.',
-            }}
+            empty={
+              noFilters && !seesEverything
+                ? {
+                    // A CV sorter sees only the circulars they are assigned to: say so instead of showing nothing.
+                    title: 'No applications to show yet',
+                    text: 'You see applications for the circulars you are assigned to. If you expected some, ask HR to add you as a CV sorter in the circular’s Assignments tab.',
+                  }
+                : {
+                    title: 'No applications match',
+                    text: 'Try clearing a filter or choosing another circular.',
+                  }
+            }
             columns={[
               {
                 header: '',
