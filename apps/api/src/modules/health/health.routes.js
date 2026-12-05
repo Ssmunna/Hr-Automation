@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+const STALLED_AFTER_SECONDS = 60;
+
 async function readBacklog(prisma) {
   try {
     const [oldestOutbox] =
@@ -34,7 +36,19 @@ export function healthRouter({ prisma, redis, storage, version }) {
     const ok = Object.values(checks).every((v) => v === 'ok');
     // Backlog signals: a growing outbox or overdue actions mean the worker is stuck.
     const backlog = checks.database === 'ok' ? await readBacklog(prisma) : undefined;
-    res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', version, checks, backlog });
+    // The relay runs every 2 seconds. An outbox row waiting over a minute means nobody is running it: the worker is
+    // stopped, and no email or notification leaves the system. That shows as degraded, without failing the API itself.
+    const worker =
+      backlog && backlog.oldestPendingOutboxSeconds > STALLED_AFTER_SECONDS ? 'stalled' : 'ok';
+    res
+      .status(ok ? 200 : 503)
+      .json({
+        status: ok && worker === 'ok' ? 'ok' : 'degraded',
+        version,
+        checks,
+        worker,
+        backlog,
+      });
   });
   return router;
 }

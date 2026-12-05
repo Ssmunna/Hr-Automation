@@ -90,6 +90,19 @@ describe('GET /api/v1/health', () => {
     });
   });
 
+  it('says the worker is stalled (status degraded, API still 200) when a message has waited over a minute', async () => {
+    const prisma = { $queryRaw: async () => [{ s: 300, n: 0 }] };
+    const { app } = makeApp({ prisma });
+    const res = await request(app).get('/api/v1/health');
+    expect(res.status).toBe(200);
+    expect(healthSchema.parse(res.body)).toMatchObject({ status: 'degraded', worker: 'stalled' });
+    const fine = makeApp({ prisma: { $queryRaw: async () => [{ s: 2, n: 0 }] } });
+    expect((await request(fine.app).get('/api/v1/health')).body).toMatchObject({
+      status: 'ok',
+      worker: 'ok',
+    });
+  });
+
   it('answers 503 and names the failing dependency', async () => {
     const prisma = { $queryRaw: async () => [] };
     const storage = { bucket: 'x', ping: async () => Promise.reject(new Error('down')) };
