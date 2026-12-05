@@ -36,7 +36,7 @@ describe.skipIf(!hasDb)('My tasks and the audit viewer (TS-01 … TS-06)', () =>
   const ctx = makeApp();
   const { app, prisma } = ctx;
   const run = randomUUID().slice(0, 6);
-  let hr, other, hrCookie, otherCookie;
+  let hr, other, solo, hrCookie, otherCookie, soloCookie;
   const get = (path, c) => request(app).get(`/api/v1${path}`).set('Cookie', c);
   const open = (user, kind, title, extra = {}) =>
     prisma.$transaction((tx) =>
@@ -54,9 +54,12 @@ describe.skipIf(!hasDb)('My tasks and the audit viewer (TS-01 … TS-06)', () =>
   beforeAll(async () => {
     hr = await createUser(prisma, `ta-hr-${run}@example.test`);
     other = await createUser(prisma, `ta-other-${run}@example.test`);
+    // nobody else's test broadcasts to this role, so a count here is only what this file opened
+    solo = await createUser(prisma, `ta-solo-${run}@example.test`);
     for (const [u, key] of [
       [hr, 'HR'],
       [other, 'CV_SORTER'],
+      [solo, 'EMPLOYEE'],
     ]) {
       await prisma.userRole.deleteMany({ where: { userId: u.id } });
       await prisma.userRole.create({
@@ -67,20 +70,21 @@ describe.skipIf(!hasDb)('My tasks and the audit viewer (TS-01 … TS-06)', () =>
       });
     }
     await ctx.access.invalidateAll();
-    [hrCookie, otherCookie] = await Promise.all([
+    [hrCookie, otherCookie, soloCookie] = await Promise.all([
       sessionCookie(ctx, hr.id),
       sessionCookie(ctx, other.id),
+      sessionCookie(ctx, solo.id),
     ]);
   });
   afterAll(() => prisma.$disconnect());
 
   it('TS-01: tasks come grouped in the design order, with a count', async () => {
-    await open(hr, 'feedback.submit', 'Give feedback: Rafi');
-    await open(hr, 'circular.approve', 'Approve circular: Backend');
-    await open(hr, 'shortlist.approve', 'Approve shortlist: Marketing');
-    await open(hr, 'shortlist.approve', 'Approve shortlist: Sales');
-    await open(hr, 'test.unknown', 'Something else');
-    const res = await get('/tasks/mine', hrCookie);
+    await open(solo, 'feedback.submit', 'Give feedback: Rafi');
+    await open(solo, 'circular.approve', 'Approve circular: Backend');
+    await open(solo, 'shortlist.approve', 'Approve shortlist: Marketing');
+    await open(solo, 'shortlist.approve', 'Approve shortlist: Sales');
+    await open(solo, 'test.unknown', 'Something else');
+    const res = await get('/tasks/mine', soloCookie);
     expect(res.status).toBe(200);
     expect(res.body.data.map((g) => g.label)).toEqual([
       'Approve circular',
@@ -95,7 +99,7 @@ describe.skipIf(!hasDb)('My tasks and the audit viewer (TS-01 … TS-06)', () =>
     ]);
     expect(shortlist.items[0]).toMatchObject({ actionUrl: '/app/x', escalated: false });
     expect(shortlist.items[0].waitingSince).toBeTruthy();
-    expect((await get('/tasks/mine/count', hrCookie)).body.data.count).toBe(5);
+    expect((await get('/tasks/mine/count', soloCookie)).body.data.count).toBe(5);
     expect((await get('/tasks/mine', otherCookie)).body.data).toEqual([]);
     expect((await get('/tasks/mine/count', otherCookie)).body.data.count).toBe(0);
     expect((await request(app).get('/api/v1/tasks/mine')).status).toBe(401);
@@ -112,7 +116,9 @@ describe.skipIf(!hasDb)('My tasks and the audit viewer (TS-01 … TS-06)', () =>
     const esc = await get('/tasks/escalated', hrCookie);
     expect(esc.status).toBe(200);
     const items = esc.body.data.flatMap((g) => g.items);
-    expect(items.find((i) => i.title === 'Sort applications: Late one')).toMatchObject({
+    expect(
+      items.find((i) => i.title === 'Sort applications: Late one' && i.owner === other.name),
+    ).toMatchObject({
       owner: other.name,
       escalated: true,
     });
