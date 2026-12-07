@@ -52,7 +52,9 @@ export async function api<T = unknown>(path: string, init: Init = {}): Promise<T
       res.status,
       json?.error ?? { code: 'INTERNAL', message: 'Something went wrong' },
     );
-    if (res.status === 401 && !path.startsWith('/auth/login'))
+    // A 401 on /auth/me only means "nobody is signed in" (useMe turns it into null). Treating it as an expired session
+    // clears the cache while that very request is running, and the page then waits forever instead of showing sign in.
+    if (res.status === 401 && !path.startsWith('/auth/login') && path !== '/auth/me')
       window.dispatchEvent(new CustomEvent('saf:unauthenticated'));
     throw err;
   }

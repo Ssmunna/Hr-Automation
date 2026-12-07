@@ -1,3 +1,4 @@
+import { SessionWatcher } from '@/app/SessionWatcher';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
@@ -69,6 +70,7 @@ export function renderApp(initial: string) {
   const router = createTestRouter(initial);
   const utils = render(
     <QueryClientProvider client={client}>
+      <SessionWatcher />
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
