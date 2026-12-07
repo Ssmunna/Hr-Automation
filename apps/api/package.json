@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "dev:worker": "node --watch --env-file-if-exists=.env src/worker.js",
     "start": "node src/server.js",
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",

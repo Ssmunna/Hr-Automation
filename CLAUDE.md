@@ -24,4 +24,4 @@ Delivery dates are fixed: **D1 Wed 9 Dec 2026** (hiring), **D2 Thu 17 Dec 2026**
 - Schema changes only in the owning card's `.prisma` file.
 
 ## Commands
-`pnpm install` · `pnpm lint` · `pnpm test` · `pnpm --filter @saf/schemas build` · `pnpm --filter @saf/web typecheck` · `pnpm --filter @saf/web build`
+`pnpm install` · `pnpm dev` (API + worker + web; needs Postgres, Redis and MinIO running, and `apps/api/.env`) · `pnpm lint` · `pnpm test` · `pnpm --filter @saf/schemas build` · `pnpm --filter @saf/web typecheck` · `pnpm --filter @saf/web build`
