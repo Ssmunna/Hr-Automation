@@ -1,6 +1,6 @@
 # Deploying to the VPS
 
-Live at **https://saf.69-62-75-146.nip.io** (Ubuntu 22.04 VPS `69.62.75.146`, shared with other apps). Everything of SAF lives under
+Live at **https://sshr.peopleplusbd.com** (Ubuntu 22.04 VPS `69.62.75.146`, shared with other apps). Everything of SAF lives under
 `/opt/SAFHRAutomation` and runs as its own user `saf`; nothing here touches the other apps on the server.
 
 ## Deploy a new version
@@ -21,7 +21,8 @@ Only committed work is deployed. If the health check fails after the switch, the
 | Redis 7.2 | own binary `/opt/SAFHRAutomation/redis`, systemd `saf-redis` | 16381 |
 | MinIO | systemd `saf-minio` (uploaded CVs and files) | 19100 |
 
-Nginx site: `/etc/nginx/sites-enabled/saf.69-62-75-146.nip.io` (HTTPS by certbot, auto-renewed). Rate limit on login.
+Nginx site: `/etc/nginx/sites-enabled/sshr.peopleplusbd.com` (HTTPS by certbot, auto-renewed). Rate limit on login. The old address `saf.69-62-75-146.nip.io` only redirects to it.
+`APP_URL` in `shared/.env` must always be the public address (cookies, links in emails and the CSRF check use it). To move to another domain: point DNS at the server, copy the nginx site, run `certbot --nginx -d <domain> --redirect`, set `APP_URL`, restart `saf-api saf-worker`.
 
 ## Folders
 ```
