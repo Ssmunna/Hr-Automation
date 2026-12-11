@@ -19,11 +19,22 @@ export const QUEUES = {
   maintenance: { concurrency: 1, attempts: 3, backoff: { type: 'fixed', delay: 60_000 } },
 };
 
+/**
+ * How long finished jobs stay in Redis. Always an age AND a count: a job that repeats (the outbox relay runs every
+ * 2 seconds, 43,000 times a day) would otherwise pile up for the whole age and fill Redis. The database is the record
+ * of what was sent or done; these are only for looking at recent runs.
+ */
+export const RETENTION = {
+  outbox: { age: 3600, count: 200 },
+  default: { age: DAY, count: 2000 },
+  failed: { age: 30 * DAY, count: 5000 },
+};
+
 export const defaultJobOptions = (name) => ({
   attempts: QUEUES[name].attempts,
   backoff: QUEUES[name].backoff,
-  removeOnComplete: { age: 7 * DAY },
-  removeOnFail: { age: 30 * DAY },
+  removeOnComplete: RETENTION[name] ?? RETENTION.default,
+  removeOnFail: RETENTION.failed,
 });
 
 /** BullMQ needs a connection with maxRetriesPerRequest: null. */
